@@ -28,7 +28,6 @@ local Config = {
     Color_Sniper = Color3.fromRGB(255, 0, 0)
 }
 
--- Очистка тумана (только при запуске)
 if Config.RemoveFog then
     pcall(function()
         Lighting.FogEnd = 100000
@@ -45,7 +44,8 @@ end
 local UI = { 
     Open = true, Objects = {}, ToggleKey = Enum.KeyCode.RightShift, 
     Tabs = {"Visuals", "Players", "Tanks", "Drones"}, 
-    CurrentTab = "Visuals", TabButtons = {}, ContentButtons = {}
+    CurrentTab = "Visuals", TabButtons = {}, ContentButtons = {},
+    MouseX = 0, MouseY = 0, Dragging = false, DragOffset = Vector2.new(0,0)
 }
 
 local function CreateUI(class, props)
@@ -55,11 +55,8 @@ local function CreateUI(class, props)
     return obj
 end
 
--- Очистка Drawing объектов
 local function SafeRemove(obj)
-    if obj then 
-        pcall(function() obj:Remove() end)
-    end
+    if obj then pcall(function() obj:Remove() end) end
 end
 
 local MainFrame = CreateUI("Square", {Size = Vector2.new(500, 360), Color = Color3.fromRGB(15, 15, 20), Filled = true, Visible = true, Transparency = 0.1})
@@ -70,33 +67,63 @@ MainFrame.Position = Vector2.new(150, 150)
 SideBar.Position = MainFrame.Position
 Title.Position = MainFrame.Position + Vector2.new(15, 15)
 
-local dragging, dragStart, startPos = false, nil, nil
-MainFrame.Interactable = true
-MainFrame.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging, dragStart, startPos = true, input.Position, MainFrame.Position end
-end)
-MainFrame.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
-end)
-RunService.RenderStepped:Connect(function()
-    if dragging and dragStart then
-        local delta = game:GetService("UserInputService"):GetMouseDelta()
-        local newPos = startPos + delta
-        MainFrame.Position, SideBar.Position, Title.Position = newPos, newPos, newPos + Vector2.new(15, 15)
-        for _, obj in pairs(UI.Objects) do
-            if obj ~= MainFrame and obj ~= SideBar and obj ~= Title then obj.Position = obj.Position + (newPos - startPos) end
+-- Обработка кликов мыши
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local mPos = input.Position
+        -- Проверка клика по главному окну (для перетаскивания)
+        if mPos.X >= MainFrame.Position.X and mPos.X <= MainFrame.Position.X + MainFrame.Size.X and
+           mPos.Y >= MainFrame.Position.Y and mPos.Y <= MainFrame.Position.Y + MainFrame.Size.Y then
+            -- Если кликнули по заголовку (верхние 30 пикселей)
+            if mPos.Y <= MainFrame.Position.Y + 30 then
+                UI.Dragging = true
+                UI.DragOffset = Vector2.new(mPos.X - MainFrame.Position.X, mPos.Y - MainFrame.Position.Y)
+            end
         end
-        startPos = newPos
     end
 end)
 
-local function UpdateContent()
-    for _, btn in pairs(UI.ContentButtons) do
-        SafeRemove(btn)
-        for i, obj in ipairs(UI.Objects) do
-            if obj == btn then table.remove(UI.Objects, i) break end
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        UI.Dragging = false
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        UI.MouseX, UI.MouseY = input.Position.X, input.Position.Y
+    end
+end)
+
+-- Закрытие/Открытие меню
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == UI.ToggleKey then
+        UI.Open = not UI.Open
+        for _, obj in pairs(UI.Objects) do if obj ~= nil then obj.Visible = UI.Open end end
+    end
+end)
+
+-- Логика перетаскивания
+RunService.RenderStepped:Connect(function()
+    if UI.Dragging and UI.Open then
+        local newPos = Vector2.new(UI.MouseX - UI.DragOffset.X, UI.MouseY - UI.DragOffset.Y)
+        local delta = newPos - MainFrame.Position
+        MainFrame.Position = newPos
+        SideBar.Position = newPos
+        Title.Position = newPos + Vector2.new(15, 15)
+        for _, obj in pairs(UI.Objects) do
+            if obj ~= MainFrame and obj ~= SideBar and obj ~= Title then
+                obj.Position = obj.Position + delta
+            end
         end
     end
+end)
+
+-- Отрисовка контента
+local function UpdateContent()
+    for _, btn in pairs(UI.ContentButtons) do SafeRemove(btn) end
     UI.ContentButtons = {}
 
     local startX = MainFrame.Position.X + 140
@@ -108,21 +135,14 @@ local function UpdateContent()
             Text = (isEnabled and "[ ON ] " or "[ OFF ] ") .. text,
             Size = 16,
             Color = isEnabled and Color3.fromRGB(50, 255, 50) or Color3.fromRGB(255, 50, 50),
-            Position = Vector2.new(startX, startY), Visible = true, Outline = true
+            Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true
         })
-        btn.Interactable = true
-        btn.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                Config[key] = not Config[key]
-                UpdateContent()
-            end
-        end)
         table.insert(UI.ContentButtons, btn)
         startY = startY + spacing
     end
 
     if UI.CurrentTab == "Visuals" then
-        AddToggle("Убрать туман (Требует перезахода)", "RemoveFog", Config.RemoveFog)
+        AddToggle("Убрать туман", "RemoveFog", Config.RemoveFog)
         AddToggle("Луч от ствола", "ESP_SniperLine", Config.ESP_SniperLine)
         AddToggle("Игнор союзников", "IgnoreTeam", Config.IgnoreTeam)
     elseif UI.CurrentTab == "Players" then
@@ -143,24 +163,47 @@ for _, tabName in ipairs(UI.Tabs) do
     local btn = CreateUI("Text", {Text = tabName, Size = 16, Color = Color3.fromRGB(150, 150, 150), Visible = true, Position = MainFrame.Position + Vector2.new(15, tabY), Outline = true})
     if tabName == UI.CurrentTab then btn.Color = Color3.fromRGB(255, 255, 255) end
     tabY = tabY + 30
-    btn.Interactable = true
-    btn.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            for _, tBtn in pairs(UI.TabButtons) do tBtn.Color = Color3.fromRGB(150, 150, 150) end
-            btn.Color = Color3.fromRGB(255, 255, 255)
-            UI.CurrentTab = tabName
-            UpdateContent()
-        end
-    end)
     table.insert(UI.TabButtons, btn)
 end
+
 UpdateContent()
 
-UserInputService.InputBegan:Connect(function(input, gpe)
-    if gpe then return end
-    if input.KeyCode == UI.ToggleKey then
-        UI.Open = not UI.Open
-        for _, obj in pairs(UI.Objects) do if obj ~= nil then obj.Visible = UI.Open end end
+-- Обработка кликов по кнопкам (через цикл, чтобы обойти баг экзекутора)
+RunService.RenderStepped:Connect(function()
+    if not UI.Open then return end
+    if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        local mPos = UserInputService:GetMouseLocation()
+        
+        -- Клик по вкладкам
+        for i, btn in ipairs(UI.TabButtons) do
+            if mPos.X >= btn.Position.X and mPos.X <= btn.Position.X + btn.TextBounds.X and
+               mPos.Y >= btn.Position.Y and mPos.Y <= btn.Position.Y + btn.TextBounds.Y then
+                for _, tBtn in pairs(UI.TabButtons) do tBtn.Color = Color3.fromRGB(150, 150, 150) end
+                btn.Color = Color3.fromRGB(255, 255, 255)
+                UI.CurrentTab = UI.Tabs[i]
+                UpdateContent()
+                task.wait(0.2) -- Задержка, чтобы не спамило
+            end
+        end
+
+        -- Клик по кнопкам контента
+        for i, btn in ipairs(UI.ContentButtons) do
+            if mPos.X >= btn.Position.X and mPos.X <= btn.Position.X + btn.TextBounds.X and
+               mPos.Y >= btn.Position.Y and mPos.Y <= btn.Position.Y + btn.TextBounds.Y then
+               
+                local keys = {}
+                if UI.CurrentTab == "Visuals" then keys = {"RemoveFog", "ESP_SniperLine", "IgnoreTeam"}
+                elseif UI.CurrentTab == "Players" then keys = {"Player_Box", "Player_Name", "Player_Health"}
+                elseif UI.CurrentTab == "Tanks" then keys = {"Tank_Highlight", "Tank_Name"}
+                elseif UI.CurrentTab == "Drones" then keys = {"Drone_Box", "Drone_Name"} end
+                
+                if keys[i] then
+                    Config[keys[i]] = not Config[keys[i]]
+                    UpdateContent()
+                end
+                task.wait(0.2)
+            end
+        end
     end
 end)
 
@@ -179,7 +222,6 @@ local function IsVisible(targetPart)
     return workspace:Raycast(Camera.CFrame.Position, targetPart.Position - Camera.CFrame.Position, rayParams) == nil
 end
 
--- Уничтожение визуала для конкретного игрока
 local function DestroyPlayerVisuals(player)
     if Drawings[player] then
         for _, obj in pairs(Drawings[player]) do SafeRemove(obj) end
@@ -193,16 +235,14 @@ end
 
 Players.PlayerRemoving:Connect(DestroyPlayerVisuals)
 
--- Главный цикл
 RunService.RenderStepped:Connect(function()
     for _, player in pairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and player.Character then
             local char = player.Character
             local isTeammate = (player.Team == LocalPlayer.Team)
             
-            -- Игнор союзников
             if Config.IgnoreTeam and isTeammate then
-                DestroyPlayerVisuals(player) -- ПОЛНОЕ УДАЛЕНИЕ
+                DestroyPlayerVisuals(player)
                 continue
             end
 
@@ -215,7 +255,6 @@ RunService.RenderStepped:Connect(function()
                 local dist = (Camera.CFrame.Position - rootPart.Position).Magnitude
                 local pos, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
                 
-                -- Проверка, нужно ли вообще что-то рисовать для этого игрока
                 local needVisuals = false
                 if (isTank and (Config.Tank_Highlight or Config.Tank_Name)) or 
                    (isDrone and (Config.Drone_Box or Config.Drone_Name)) or 
@@ -223,13 +262,11 @@ RunService.RenderStepped:Connect(function()
                     needVisuals = true
                 end
 
-                -- Если визуалы не нужны или цель вне экрана/далеко - УДАЛЯЕМ
                 if not needVisuals or not onScreen or dist > Config.MaxDist then
                     DestroyPlayerVisuals(player)
                     continue
                 end
 
-                -- Если нужны - создаем (или обновляем)
                 if not Drawings[player] then
                     Drawings[player] = {
                         Box = CreateUI("Square", {Thickness = 1.5, Filled = false, Visible = false}),
@@ -247,7 +284,6 @@ RunService.RenderStepped:Connect(function()
                 elseif isDrone then color = Config.Color_Drone 
                 elseif isTeammate then color = Config.Color_Team end
 
-                -- HIGHLIGHT (Танки)
                 if isTank and Config.Tank_Highlight then
                     if not Highlights[player] or Highlights[player].Parent ~= char then
                         if Highlights[player] then pcall(function() Highlights[player]:Destroy() end) end
@@ -267,15 +303,13 @@ RunService.RenderStepped:Connect(function()
                 local boxHeight, boxWidth = 50, 30
                 if isTank then boxHeight, boxWidth = 80, 60 end
 
-                -- Боксы (Игроки / Дроны)
                 if (not isTank and not isDrone and Config.Player_Box) or (isDrone and Config.Drone_Box) then
-                    d.Box.Visible = true
+                    d.Box.Visible = UI.Open and true or false
                     d.Box.Color = visible and color or Color3.fromRGB(150, 50, 50)
                     d.Box.Size = Vector2.new(boxWidth, boxHeight)
                     d.Box.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
                 else d.Box.Visible = false end
 
-                -- Имена
                 local showName = (not isTank and not isDrone and Config.Player_Name) or (isTank and Config.Tank_Name) or (isDrone and Config.Drone_Name)
                 if showName then
                     d.Name.Visible = true
@@ -286,7 +320,6 @@ RunService.RenderStepped:Connect(function()
                     d.Name.Position = Vector2.new(pos.X, pos.Y - boxHeight/2 - 18)
                 else d.Name.Visible = false end
 
-                -- Здоровье (Только Игроки)
                 local humanoid = char:FindFirstChild("Humanoid")
                 if not isTank and not isDrone and Config.Player_Health and humanoid then
                     d.HealthBg.Visible = true
@@ -298,12 +331,10 @@ RunService.RenderStepped:Connect(function()
                     d.HealthBar.Color = Color3.fromRGB(255 * (1 - hpPerc), 255 * hpPerc, 0)
                 else d.HealthBg.Visible, d.HealthBar.Visible = false, false end
 
-                -- Дистанция
                 d.Distance.Visible = true
                 d.Distance.Text = "[" .. math.floor(dist) .. "m]"
                 d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
 
-                -- Луч от ствола
                 if Config.ESP_SniperLine and isTank then
                     local barrel = char:FindFirstChild("Barrel") or char:FindFirstChild("Gun") or char:FindFirstChild("Cannon") or rootPart
                     local lookDir = barrel.CFrame.LookVector
