@@ -44,7 +44,7 @@ local Config = {
 local Window = Rayfield:CreateWindow({
    Name = "MTC Cheat | Restored",
    LoadingTitle = "Загрузка...",
-   LoadingSubtitle = "by Bogdan",
+   LoadingSubtitle = "by TPYCbl",
    ConfigurationSaving = { Enabled = false },
    KeySystem = false
 })
