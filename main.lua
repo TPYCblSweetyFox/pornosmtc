@@ -109,15 +109,22 @@ TanksTab:CreateToggle({
 })
 
 BallisticsTab:CreateToggle({
-   Name = "Включить Баллистику", CurrentValue = false,
+   Name = "показ Баллистики", CurrentValue = false,
    Callback = function(Value) Config.Ballistics_Enabled = Value end,
 })
 
-BallisticsTab:CreateSlider({
-   Name = "Скорость снаряда",
-   Range = {50, 3000}, Increment = 10, Suffix = " studs/s",
-   CurrentValue = 500,
-   Callback = function(Value) Config.Ballistics_Speed = Value end,
+BallisticsTab:CreateDropdown({
+   Name = "Тип снаряда (Скорость)",
+   Options = {"Артиллерия (1350)", "Кумулятив (905)", "Фугас (800)", "Бронебойный (1050)"},
+   CurrentOption = {"Артиллерия (1350)"},
+   MultipleOptions = false,
+   Flag = "ProjectileType",
+   Callback = function(Option)
+       if Option[1] == "Артиллерия (1350)" then UpdateSpeed("Arta")
+       elseif Option[1] == "Кумулятив (905)" then UpdateSpeed("HEAT")
+       elseif Option[1] == "Фугас (800)" then UpdateSpeed("HE")
+       elseif Option[1] == "Бронебойный (1050)" then UpdateSpeed("AP") end
+   end,
 })
 -- [КОНЕЦ] МОДУЛЬ 1
 
@@ -331,64 +338,79 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ ТАНКА)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ТОЧНАЯ)
 -- ==========================================
 local BallisticLines = {}
+local currentSpeed = 1350 -- По умолчанию для арты
+
+-- Слушаем изменение скорости из меню
+-- (Мы добавим дропдаун в Модуль 1 чуть позже, а пока просто переменная)
+local function UpdateSpeed(type)
+    if type == "Arta" then currentSpeed = 1350
+    elseif type == "HEAT" then currentSpeed = 905
+    elseif type == "AP" then currentSpeed = 1050 -- Примерная скорость для бронебойного
+    elseif type == "HE" then currentSpeed = 800  -- Примерная скорость для фугаса
+    end
+end
+
+-- Ловим снаряд
+local muzzlePos = nil
+local shotDir = nil
+local lastShotTime = 0
+
+workspace.DescendantAdded:Connect(function(obj)
+    if obj.Name == "Tank_Projectile" and obj:IsA("BasePart") then
+        task.spawn(function()
+            for i = 1, 15 do
+                task.wait(0.01)
+                if obj and obj.Parent then
+                    local pos = obj.Position
+                    if math.abs(pos.X) < 100000 and math.abs(pos.Z) < 100000 then
+                        muzzlePos = pos
+                        shotDir = obj.CFrame.LookVector
+                        lastShotTime = tick()
+                        break
+                    end
+                end
+            end
+        end)
+    end
+end)
 
 RunService.RenderStepped:Connect(function()
     for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
     BallisticLines = {}
 
     if not Config.Ballistics_Enabled then return end
-
-    local myChar = LocalPlayer.Character
-    if not myChar then return end
-
-    -- Поиск своего танка через сиденье
-    local myTank = nil
-    for _, v in pairs(workspace:GetDescendants()) do
-        if v:IsA("VehicleSeat") and v.Name == "Driver" then
-            local model = v.Parent
-            while model and not model:IsA("Model") do model = model.Parent end
-            if model then
-                local playerInSeat = v.Occupant
-                if playerInSeat and playerInSeat.Parent == myChar then
-                    myTank = model
-                    break
-                end
-            end
-        end
+    if not muzzlePos or not shotDir then return end
+    
+    -- Линия живет 10 секунд
+    if tick() - lastShotTime > 10 then
+        muzzlePos = nil
+        shotDir = nil
+        return
     end
 
-    local barrel = nil
-    if myTank then barrel = myTank:FindFirstChild("Turret1Base", true) end
-    if not barrel then barrel = myChar:FindFirstChild("HumanoidRootPart") end
-    if not barrel then return end
-
-    -- Если нашли танк - стреляем от ствола, иначе от камеры
-    local startPos = barrel.Position
-    local lookDir = barrel.CFrame.LookVector 
-    if not myTank then lookDir = Camera.CFrame.LookVector end
+    local startPos = muzzlePos
+    local lookDir = shotDir
     
-    local timeStep = 0.05
+    local timeStep = 0.01
     local currentPos = startPos
-    local currentVel = lookDir * Config.Ballistics_Speed
+    local currentVel = lookDir * currentSpeed
     local points = {}
-    local hitPos = nil
 
-    for i = 1, 100 do
+    for i = 1, 200 do
         table.insert(points, currentPos)
         currentVel = currentVel + Vector3.new(0, -196.2 * timeStep, 0)
         local nextPos = currentPos + (currentVel * timeStep)
         
         local rayParams = RaycastParams.new()
-        rayParams.FilterDescendantsInstances = {myChar}
+        rayParams.FilterDescendantsInstances = {LocalPlayer.Character}
         rayParams.FilterType = Enum.RaycastFilterType.Exclude
         local rayResult = workspace:Raycast(currentPos, nextPos - currentPos, rayParams)
         
         if rayResult then
-            hitPos = rayResult.Position
-            table.insert(points, hitPos)
+            table.insert(points, rayResult.Position)
             break
         end
         currentPos = nextPos
@@ -399,10 +421,12 @@ RunService.RenderStepped:Connect(function()
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
         
         if onScreen1 and onScreen2 then
-            local line = CreateDraw("Line", {
-                From = Vector2.new(p1.X, p1.Y), To = Vector2.new(p2.X, p2.Y),
-                Color = Config.Color_Ballistic, Thickness = 1, Visible = true
-            })
+            local line = Drawing.new("Line")
+            line.From = Vector2.new(p1.X, p1.Y)
+            line.To = Vector2.new(p2.X, p2.Y)
+            line.Color = Config.Color_Ballistic
+            line.Thickness = 2
+            line.Visible = true
             table.insert(BallisticLines, line)
         end
     end
