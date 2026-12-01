@@ -1,5 +1,5 @@
 -- ==========================================
--- MTC CHEAT | FULL UI + ESP (DYNAMIC BOX + REAL DIST)
+-- MTC CHEAT | FULL UI + ESP (ULTIMATE FIX)
 -- ==========================================
 
 local Players = game:GetService("Players")
@@ -47,25 +47,31 @@ local function SafeRemove(obj)
     if obj then pcall(function() obj:Remove() end) end
 end
 
+-- Координаты меню вынесены в переменную, чтобы не двигать объекты
+local MenuPos = Vector2.new(150, 150)
+
 local MainFrame = CreateUI("Square", {Size = Vector2.new(450, 360), Color = Color3.fromRGB(12, 12, 16), Filled = true, Visible = true, Transparency = 0.1})
 local SideBar = CreateUI("Square", {Size = Vector2.new(110, 360), Color = Color3.fromRGB(18, 18, 24), Filled = true, Visible = true})
 local Title = CreateUI("Text", {Text = "MTC Cheat", Size = 18, Color = Color3.fromRGB(255, 255, 255), Visible = true, Outline = true})
 local TabLine = CreateUI("Line", {Thickness = 2, Color = Color3.fromRGB(50, 50, 60), Visible = true})
 
-MainFrame.Position = Vector2.new(150, 150)
-SideBar.Position = MainFrame.Position
-Title.Position = MainFrame.Position + Vector2.new(15, 12)
-TabLine.From = MainFrame.Position + Vector2.new(110, 0)
-TabLine.To = MainFrame.Position + Vector2.new(110, 360)
+local function UpdateMenuPosition()
+    MainFrame.Position = MenuPos
+    SideBar.Position = MenuPos
+    Title.Position = MenuPos + Vector2.new(15, 12)
+    TabLine.From = MenuPos + Vector2.new(110, 0)
+    TabLine.To = MenuPos + Vector2.new(110, 360)
+end
+UpdateMenuPosition()
 
 UserInputService.InputBegan:Connect(function(input, gpe)
     if gpe then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
         local mPos = input.Position
-        if mPos.X >= MainFrame.Position.X and mPos.X <= MainFrame.Position.X + MainFrame.Size.X and
-           mPos.Y >= MainFrame.Position.Y and mPos.Y <= MainFrame.Position.Y + 40 then
+        if mPos.X >= MenuPos.X and mPos.X <= MenuPos.X + 450 and
+           mPos.Y >= MenuPos.Y and mPos.Y <= MenuPos.Y + 40 then
             UI.Dragging = true
-            UI.DragOffset = Vector2.new(mPos.X - MainFrame.Position.X, mPos.Y - MainFrame.Position.Y)
+            UI.DragOffset = Vector2.new(mPos.X - MenuPos.X, mPos.Y - MenuPos.Y)
         end
     end
 end)
@@ -93,27 +99,23 @@ end)
 
 RunService.RenderStepped:Connect(function()
     if UI.Dragging and UI.Open then
-        local newPos = Vector2.new(UI.MouseX - UI.DragOffset.X, UI.MouseY - UI.DragOffset.Y)
-        local delta = newPos - MainFrame.Position
-        MainFrame.Position = newPos
-        SideBar.Position = newPos
-        Title.Position = newPos + Vector2.new(15, 12)
-        TabLine.From = newPos + Vector2.new(110, 0)
-        TabLine.To = newPos + Vector2.new(110, 360)
-        for _, obj in pairs(UI.Objects) do
-            if obj ~= MainFrame and obj ~= SideBar and obj ~= Title and obj ~= TabLine then
-                obj.Position = obj.Position + delta
-            end
+        MenuPos = Vector2.new(UI.MouseX - UI.DragOffset.X, UI.MouseY - UI.DragOffset.Y)
+        UpdateMenuPosition()
+        -- Пересоздаем кнопки на новых координатах
+        if not UI.ClickCooldown then
+            -- Вызываем UpdateContent, чтобы кнопки перерисовались на новых местах
+            -- (но чтобы не спамило, делаем это только при смене позиции)
+            pcall(function() UpdateContent() end)
         end
     end
 end)
 
-local function UpdateContent()
+function UpdateContent()
     for _, btn in pairs(UI.ContentButtons) do SafeRemove(btn) end
     UI.ContentButtons = {}
 
-    local startX = MainFrame.Position.X + 125
-    local startY = MainFrame.Position.Y + 45
+    local startX = MenuPos.X + 125
+    local startY = MenuPos.Y + 45
     local spacing = 28
 
     local function AddToggle(text, key)
@@ -164,7 +166,7 @@ end
 
 local tabY = 60
 for _, tabName in ipairs(UI.Tabs) do
-    local btn = CreateUI("Text", {Text = tabName, Size = 16, Color = Color3.fromRGB(150, 150, 150), Visible = true, Position = MainFrame.Position + Vector2.new(15, tabY), Outline = true})
+    local btn = CreateUI("Text", {Text = tabName, Size = 16, Color = Color3.fromRGB(150, 150, 150), Visible = true, Position = MenuPos + Vector2.new(15, tabY), Outline = true})
     if tabName == UI.CurrentTab then btn.Color = Color3.fromRGB(255, 255, 255) end
     tabY = tabY + 35
     table.insert(UI.TabButtons, btn)
@@ -226,7 +228,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- ESP (ДИНАМИЧЕСКИЙ РАЗМЕР + РЕАЛЬНЫЕ МЕТРЫ)
+-- ESP (ЖЕСТКИЙ ПОИСК ТАНКОВ)
 -- ==========================================
 local Drawings = {}
 
@@ -259,13 +261,19 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
+            -- ЖЕСТКИЙ ПОИСК: Если у модели НЕТ HumanoidRootPart, это танк (или дрон)
+            local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
             local isTank = false
-            if char:FindFirstChild("VehicleSeat", true) or char:FindFirstChild("Driver", true) then isTank = true end
+            
+            -- Если есть VehicleSeat или Driver, или нет HumanoidRootPart - это танк
+            if char:FindFirstChild("VehicleSeat", true) or char:FindFirstChild("Driver", true) or not rootPart then
+                isTank = true
+            end
             
             local isDrone = false
             if char:FindFirstChild("Rotor") or char:FindFirstChild("Propeller") or string.find(string.lower(char.Name), "drone") then isDrone = true end
 
-            local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Hull") or char:FindFirstChild("Driver")
+            -- Если rootPart не нашли, ищем любую деталь
             if not rootPart then
                 for _, v in pairs(char:GetDescendants()) do
                     if v:IsA("BasePart") and not v:IsA("VehicleSeat") then rootPart = v; break end
@@ -302,7 +310,6 @@ RunService.RenderStepped:Connect(function()
                     elseif isDrone then color = Config.Color_Drone 
                     elseif isTeammate then color = Config.Color_Team end
 
-                    -- Динамический размер
                     local distFactor = math.clamp(1 - (dist / Config.MaxDist), 0.1, 1)
                     local baseHeight, baseWidth = 50, 30
                     if isTank then baseHeight, baseWidth = 100, 70 end
@@ -339,7 +346,8 @@ RunService.RenderStepped:Connect(function()
                     else d.HealthBg.Visible, d.HealthBar.Visible = false, false end
 
                     if Config.ESP_SniperLine and isTank then
-                        local turret = char:FindFirstChild("Turret1Base") or char:FindFirstChild("TurretBase") or char:FindFirstChild("Gun") or char:FindFirstChild("Barrel") or rootPart
+                        -- Пытаемся найти Turret, или берем Hull
+                        local turret = char:FindFirstChild("Turret1Base") or char:FindFirstChild("TurretBase") or char:FindFirstChild("Hull") or rootPart
                         local lookDir = turret.CFrame.LookVector
                         local pStart, _ = Camera:WorldToViewportPoint(turret.Position)
                         local pEnd, _ = Camera:WorldToViewportPoint(turret.Position + (lookDir * 1000))
@@ -354,7 +362,6 @@ RunService.RenderStepped:Connect(function()
                         else d.SniperLine.Visible = false end
                     else d.SniperLine.Visible = false end
 
-                    -- РЕАЛЬНЫЕ МЕТРЫ (делим на 3.5, чтобы было похоже на правду)
                     d.Distance.Visible = true
                     d.Distance.Text = "[" .. math.floor(dist / 3.5) .. "m]"
                     d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
