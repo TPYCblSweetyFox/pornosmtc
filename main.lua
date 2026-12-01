@@ -109,11 +109,6 @@ TanksTab:CreateToggle({
 })
 
 BallisticsTab:CreateToggle({
-   Name = "показ Баллистики", CurrentValue = false,
-   Callback = function(Value) Config.Ballistics_Enabled = Value end,
-})
-
-BallisticsTab:CreateToggle({
    Name = "Показ Баллистики", CurrentValue = false,
    Callback = function(Value) Config.Ballistics_Enabled = Value end,
 })
@@ -155,16 +150,23 @@ RunService.RenderStepped:Connect(function()
             freecamRot = Camera.CFrame.Rotation
             Camera.CameraType = Enum.CameraType.Scriptable
         end
-        local speed = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and 5 or 1
+        
+        local speed = 1
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then speed = 5 end
+        
+        -- Движение на WASD и Space
         if UserInputService:IsKeyDown(Enum.KeyCode.W) then freecamPos = freecamPos + freecamRot.LookVector * speed end
         if UserInputService:IsKeyDown(Enum.KeyCode.S) then freecamPos = freecamPos - freecamRot.LookVector * speed end
         if UserInputService:IsKeyDown(Enum.KeyCode.A) then freecamPos = freecamPos - freecamRot.RightVector * speed end
         if UserInputService:IsKeyDown(Enum.KeyCode.D) then freecamPos = freecamPos + freecamRot.RightVector * speed end
         if UserInputService:IsKeyDown(Enum.KeyCode.Space) then freecamPos = freecamPos + Vector3.new(0, speed, 0) end
+        
+        -- Вращение камеры при зажатой ЛКМ
         local delta = UserInputService:GetMouseDelta()
         if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
             freecamRot = freecamRot * CFrame.Angles(0, math.rad(-delta.X), 0) * CFrame.Angles(math.rad(-delta.Y), 0, 0)
         end
+        
         Camera.CFrame = CFrame.new(freecamPos) * freecamRot
     else
         if ControlsFrozen then
@@ -175,7 +177,9 @@ RunService.RenderStepped:Connect(function()
             end
             ControlsFrozen = false
         end
-        if Camera.CameraType == Enum.CameraType.Scriptable then Camera.CameraType = Enum.CameraType.Custom end
+        if Camera.CameraType == Enum.CameraType.Scriptable then 
+            Camera.CameraType = Enum.CameraType.Custom 
+        end
     end
 end)
 -- [КОНЕЦ] МОДУЛЬ 2
@@ -341,21 +345,17 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 -- [КОНЕЦ] МОДУЛЬ 3
+
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (КАЛИБРОВКА)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА)
 -- ==========================================
 local BallisticLines = {}
 
--- Глобальные переменные для калибровки
-local CalibratedSpeed = 3300 -- Стандартная скорость (пока не откалибровано)
-local IsCalibrating = false  -- Ждем ли мы выстрел для замера
-
--- Ловим выстрел для калибровки
+-- Ловим снаряд для калибровки
 workspace.DescendantAdded:Connect(function(obj)
     if obj.Name == "Tank_Projectile" and obj:IsA("BasePart") then
         task.spawn(function()
             local startPos = nil
-            -- Ждем, пока снаряд вылетит на карту
             for i = 1, 20 do
                 task.wait(0.01)
                 if obj and obj.Parent then
@@ -369,23 +369,21 @@ workspace.DescendantAdded:Connect(function(obj)
             
             if not startPos then return end
             local lastPos = startPos
-            task.wait(0.1) -- Замеряем
+            task.wait(0.1)
             
             if obj and obj.Parent then
                 local newPos = obj.Position
                 local dist = (newPos - lastPos).Magnitude
                 local realSpeed = dist / 0.1
                 
-                -- Если скорость адекватная, сохраняем её
-                if realSpeed > 50 and realSpeed < 10000 then
-                    CalibratedSpeed = realSpeed
-                    print("=== КАЛИБРОВКА УСПЕШНА: " .. math.floor(CalibratedSpeed) .. " studs/s ===")
-                    
-                    if IsCalibrating then
-                        IsCalibrating = false
+                if realSpeed > 50 and realSpeed < 15000 then
+                    Config.CalibratedSpeed = realSpeed
+                    print("=== СКОРОСТЬ ОБНОВЛЕНА: " .. math.floor(realSpeed) .. " ===")
+                    if Config.IsCalibrating then
+                        Config.IsCalibrating = false
                         Rayfield:Notify({
                             Title = "Калибровка завершена!",
-                            Content = "Скорость снаряда: " .. math.floor(CalibratedSpeed) .. " studs/s",
+                            Content = "Скорость: " .. math.floor(realSpeed) .. " studs/s",
                             Duration = 4,
                         })
                     end
@@ -395,7 +393,7 @@ workspace.DescendantAdded:Connect(function(obj)
     end
 end)
 
--- Постоянная отрисовка линий (пока включена галочка)
+-- Постоянная отрисовка
 RunService.RenderStepped:Connect(function()
     for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
     BallisticLines = {}
@@ -405,13 +403,26 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar then return end
 
-    -- Берем старт от КАМЕРЫ (всегда видно и не нужно искать ствол)
-    local startPos = Camera.CFrame.Position
-    local lookDir = Camera.CFrame.LookVector
+    -- 1. Ищем ствол (Turret или Barrel) в радиусе 50 стадов от нас
+    local barrel = nil
+    local myPos = myChar.HumanoidRootPart.Position
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("BasePart") and (string.find(string.lower(v.Name), "turret") or string.find(string.lower(v.Name), "barrel")) then
+            if (v.Position - myPos).Magnitude < 50 then
+                barrel = v
+                break
+            end
+        end
+    end
 
+    -- 2. Если нашли ствол - старт от него. Если нет - от камеры.
+    local startPos = barrel and barrel.Position or Camera.CFrame.Position
+    local lookDir = Camera.CFrame.LookVector -- Направление ВСЕГДА от прицела (камеры)
+    
+    local speed = Config.CalibratedSpeed or 3300
     local timeStep = 0.02
     local currentPos = startPos
-    local currentVel = lookDir * CalibratedSpeed
+    local currentVel = lookDir * speed
     local points = {}
 
     for i = 1, 300 do
@@ -431,7 +442,6 @@ RunService.RenderStepped:Connect(function()
         currentPos = nextPos
     end
 
-    -- Рисуем линию
     for i = 1, #points - 1 do
         local p1, onScreen1 = Camera:WorldToViewportPoint(points[i])
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
