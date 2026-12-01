@@ -1,5 +1,5 @@
 -- ==========================================
--- MTC CHEAT | RAYFIELD EDITION (MODULAR)
+-- MTC CHEAT | RAYFIELD EDITION (RESTORED & FIXED)
 -- ==========================================
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -11,21 +11,22 @@ local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 0: КОНФИГ (НАСТРОЙКИ)
+-- [НАЧАЛО] МОДУЛЬ 0: КОНФИГ (ВСЕ ВЫКЛЮЧЕНО)
 -- ==========================================
 local Config = {
-    RemoveFog = true,
+    RemoveFog = false,
     Freecam = false,
-    IgnoreTeam = true,
+    IgnoreTeam = false,
     
-    Player_Box = true,
-    Player_Name = true,
-    Player_Health = true,
-    Tank_Glow = true,
-    Tank_Name = true,
-    ESP_SniperLine = true,
+    Player_Box = false,
+    Player_Name = false,
+    Player_Health = false,
     
-    Ballistics_Enabled = true,
+    Tank_Glow = false,
+    Tank_Name = false,
+    ESP_SniperLine = false,
+    
+    Ballistics_Enabled = false,
     Ballistics_Speed = 500,
     
     MaxDist = 2000,
@@ -35,25 +36,14 @@ local Config = {
     Color_Sniper = Color3.fromRGB(255, 0, 0),
     Color_Ballistic = Color3.fromRGB(255, 255, 0)
 }
-
-if Config.RemoveFog then
-    pcall(function()
-        Lighting.FogEnd = 100000
-        Lighting.FogStart = 100000
-        for _, v in pairs(Lighting:GetChildren()) do
-            if v:IsA("Atmosphere") then v.Density = 0; v.Haze = 0 end
-        end
-    end)
-end
 -- [КОНЕЦ] МОДУЛЬ 0
-
 
 -- ==========================================
 -- [НАЧАЛО] МОДУЛЬ 1: МЕНЮ RAYFIELD
 -- ==========================================
 local Window = Rayfield:CreateWindow({
-   Name = "MTC Cheat | Rayfield",
-   LoadingTitle = "Загрузка MTC Cheat...",
+   Name = "MTC Cheat | Restored",
+   LoadingTitle = "Загрузка...",
    LoadingSubtitle = "by Bogdan",
    ConfigurationSaving = { Enabled = false },
    KeySystem = false
@@ -65,75 +55,71 @@ local TanksTab = Window:CreateTab("Tanks", nil)
 local BallisticsTab = Window:CreateTab("Ballistics", nil)
 
 VisualsTab:CreateToggle({
-   Name = "Убрать туман",
-   CurrentValue = true,
-   Callback = function(Value) Config.RemoveFog = Value end,
+   Name = "Убрать туман", CurrentValue = false,
+   Callback = function(Value) 
+       Config.RemoveFog = Value 
+       if Value then
+           Lighting.FogEnd = 100000
+           Lighting.FogStart = 100000
+           for _, v in pairs(Lighting:GetChildren()) do
+               if v:IsA("Atmosphere") then v.Density = 0; v.Haze = 0 end
+           end
+       end
+   end,
 })
 
 VisualsTab:CreateToggle({
-   Name = "Свободная камера (Freecam)",
-   CurrentValue = false,
+   Name = "Свободная камера (Freecam)", CurrentValue = false,
    Callback = function(Value) Config.Freecam = Value end,
 })
 
 VisualsTab:CreateToggle({
-   Name = "Игнорировать союзников",
-   CurrentValue = true,
+   Name = "Игнорировать союзников", CurrentValue = false,
    Callback = function(Value) Config.IgnoreTeam = Value end,
 })
 
 PlayersTab:CreateToggle({
-   Name = "Квадраты (Box)",
-   CurrentValue = true,
+   Name = "Квадраты (Box)", CurrentValue = false,
    Callback = function(Value) Config.Player_Box = Value end,
 })
 
 PlayersTab:CreateToggle({
-   Name = "Имена (Name)",
-   CurrentValue = true,
+   Name = "Имена (Name)", CurrentValue = false,
    Callback = function(Value) Config.Player_Name = Value end,
 })
 
 PlayersTab:CreateToggle({
-   Name = "Здоровье (HP)",
-   CurrentValue = true,
+   Name = "Здоровье (HP)", CurrentValue = false,
    Callback = function(Value) Config.Player_Health = Value end,
 })
 
 TanksTab:CreateToggle({
-   Name = "Фуллбрайт (Glow)",
-   CurrentValue = true,
+   Name = "Фуллбрайт (Glow)", CurrentValue = false,
    Callback = function(Value) Config.Tank_Glow = Value end,
 })
 
 TanksTab:CreateToggle({
-   Name = "Имена (Name)",
-   CurrentValue = true,
+   Name = "Имена (Name)", CurrentValue = false,
    Callback = function(Value) Config.Tank_Name = Value end,
 })
 
 TanksTab:CreateToggle({
-   Name = "Луч от ствола (Sniper Line)",
-   CurrentValue = true,
+   Name = "Луч от ствола (Sniper Line)", CurrentValue = false,
    Callback = function(Value) Config.ESP_SniperLine = Value end,
 })
 
 BallisticsTab:CreateToggle({
-   Name = "Включить Баллистику",
-   CurrentValue = true,
+   Name = "Включить Баллистику", CurrentValue = false,
    Callback = function(Value) Config.Ballistics_Enabled = Value end,
 })
 
 BallisticsTab:CreateSlider({
    Name = "Скорость снаряда",
-   Range = {50, 3000},
-   Increment = 10,
-   Suffix = " studs/s",
+   Range = {50, 3000}, Increment = 10, Suffix = " studs/s",
    CurrentValue = 500,
    Callback = function(Value) Config.Ballistics_Speed = Value end,
 })
 -- [КОНЕЦ] МОДУЛЬ 1
-
 
 -- ==========================================
 -- [НАЧАЛО] МОДУЛЬ 2: FREECAM
@@ -147,55 +133,43 @@ RunService.RenderStepped:Connect(function()
         if not ControlsFrozen then
             local char = LocalPlayer.Character
             if char and char:FindFirstChildOfClass("Humanoid") then
-                local humanoid = char:FindFirstChildOfClass("Humanoid")
-                humanoid.WalkSpeed = 0
-                humanoid.JumpPower = 0
+                char:FindFirstChildOfClass("Humanoid").WalkSpeed = 0
+                char:FindFirstChildOfClass("Humanoid").JumpPower = 0
             end
             ControlsFrozen = true
         end
-
         if Camera.CameraType ~= Enum.CameraType.Scriptable then
             freecamPos = Camera.CFrame.Position
             freecamRot = Camera.CFrame.Rotation
             Camera.CameraType = Enum.CameraType.Scriptable
         end
-        
-        local speed = 1
-        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then speed = 5 end
-        
+        local speed = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and 5 or 1
         if UserInputService:IsKeyDown(Enum.KeyCode.W) then freecamPos = freecamPos + freecamRot.LookVector * speed end
         if UserInputService:IsKeyDown(Enum.KeyCode.S) then freecamPos = freecamPos - freecamRot.LookVector * speed end
         if UserInputService:IsKeyDown(Enum.KeyCode.A) then freecamPos = freecamPos - freecamRot.RightVector * speed end
         if UserInputService:IsKeyDown(Enum.KeyCode.D) then freecamPos = freecamPos + freecamRot.RightVector * speed end
         if UserInputService:IsKeyDown(Enum.KeyCode.Space) then freecamPos = freecamPos + Vector3.new(0, speed, 0) end
-        
         local delta = UserInputService:GetMouseDelta()
         if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
             freecamRot = freecamRot * CFrame.Angles(0, math.rad(-delta.X), 0) * CFrame.Angles(math.rad(-delta.Y), 0, 0)
         end
-        
         Camera.CFrame = CFrame.new(freecamPos) * freecamRot
     else
         if ControlsFrozen then
             local char = LocalPlayer.Character
-            if char and char:FindFirstChildOfClass("Humanoid") then
-                local humanoid = char:FindFirstChildOfClass("Humanoid")
-                humanoid.WalkSpeed = 16
-                humanoid.JumpPower = 50
+            if char and char:FindFirstChildOfClass("Humanoid") then 
+                char:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
+                char:FindFirstChildOfClass("Humanoid").JumpPower = 50
             end
             ControlsFrozen = false
         end
-
-        if Camera.CameraType == Enum.CameraType.Scriptable then
-            Camera.CameraType = Enum.CameraType.Custom
-        end
+        if Camera.CameraType == Enum.CameraType.Scriptable then Camera.CameraType = Enum.CameraType.Custom end
     end
 end)
 -- [КОНЕЦ] МОДУЛЬ 2
 
-
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 3: ESP (ВИЗУАЛЫ)
+-- [НАЧАЛО] МОДУЛЬ 3: ESP (ПОЛНЫЙ)
 -- ==========================================
 local Drawings = {}
 
@@ -210,9 +184,7 @@ end
 
 local function DestroyPlayerVisuals(player)
     if Drawings[player] then
-        for _, obj in pairs(Drawings[player]) do 
-            pcall(function() obj:Remove() end) 
-        end
+        for _, obj in pairs(Drawings[player]) do pcall(function() obj:Remove() end) end
         Drawings[player] = nil
     end
 end
@@ -236,6 +208,7 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
+            -- Поиск танка
             local isTank = false
             local tankModel = nil
             for _, v in pairs(char:GetDescendants()) do
@@ -248,12 +221,6 @@ RunService.RenderStepped:Connect(function()
             end
 
             local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso")
-            if not rootPart then
-                for _, v in pairs(char:GetDescendants()) do
-                    if v:IsA("BasePart") then rootPart = v; break end
-                end
-            end
-
             if rootPart then
                 local visible = IsVisible(rootPart)
                 local dist = (Camera.CFrame.Position - rootPart.Position).Magnitude
@@ -287,6 +254,7 @@ RunService.RenderStepped:Connect(function()
                 local boxHeight = baseHeight * scaleFactor
                 local boxWidth = baseWidth * scaleFactor
 
+                -- Фуллбрайт (Танки)
                 if isTank and Config.Tank_Glow then
                     d.Glow.Visible = true
                     d.Glow.Color = color
@@ -295,6 +263,7 @@ RunService.RenderStepped:Connect(function()
                     d.Glow.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
                 else d.Glow.Visible = false end
 
+                -- Боксы (Пехота)
                 if (not isTank and Config.Player_Box) then
                     d.Box.Visible = true
                     d.Box.Color = color
@@ -302,6 +271,7 @@ RunService.RenderStepped:Connect(function()
                     d.Box.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
                 else d.Box.Visible = false end
 
+                -- Имена
                 local showName = (not isTank and Config.Player_Name) or (isTank and Config.Tank_Name)
                 if showName then
                     d.Name.Visible = true
@@ -311,21 +281,29 @@ RunService.RenderStepped:Connect(function()
                     d.Name.Position = Vector2.new(pos.X, pos.Y - boxHeight/2 - 18)
                 else d.Name.Visible = false end
 
+                -- Здоровье (HP)
                 local humanoid = char:FindFirstChild("Humanoid")
-                if not isTank and Config.Player_Health and humanoid then
+                if not isTank and Config.Player_Health and humanoid and humanoid.MaxHealth > 0 then
                     d.HealthBg.Visible = true
                     d.HealthBar.Visible = true
                     local hpPerc = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
                     local barHeight = boxHeight * hpPerc
-                    d.HealthBg.Size, d.HealthBg.Position = Vector2.new(3, boxHeight), Vector2.new(pos.X - boxWidth/2 - 6, pos.Y - boxHeight/2)
-                    d.HealthBar.Size, d.HealthBar.Position = Vector2.new(3, barHeight), Vector2.new(pos.X - boxWidth/2 - 6, pos.Y + boxHeight/2 - barHeight)
+                    d.HealthBg.Size = Vector2.new(3, boxHeight)
+                    d.HealthBg.Position = Vector2.new(pos.X - boxWidth/2 - 6, pos.Y - boxHeight/2)
+                    d.HealthBar.Size = Vector2.new(3, barHeight)
+                    d.HealthBar.Position = Vector2.new(pos.X - boxWidth/2 - 6, pos.Y + boxHeight/2 - barHeight)
                     d.HealthBar.Color = Color3.fromRGB(255 * (1 - hpPerc), 255 * hpPerc, 0)
-                else d.HealthBg.Visible, d.HealthBar.Visible = false, false end
+                else 
+                    d.HealthBg.Visible = false 
+                    d.HealthBar.Visible = false 
+                end
 
+                -- Дистанция
                 d.Distance.Visible = true
                 d.Distance.Text = "[" .. math.floor(dist) .. "m]"
                 d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
 
+                -- Луч ствола
                 if Config.ESP_SniperLine and isTank then
                     local barrel = rootPart
                     if tankModel then barrel = tankModel:FindFirstChild("Turret1Base", true) or rootPart end
@@ -352,9 +330,8 @@ RunService.RenderStepped:Connect(function()
 end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
-
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ ТАНКА)
 -- ==========================================
 local BallisticLines = {}
 
@@ -367,6 +344,7 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar then return end
 
+    -- Поиск своего танка через сиденье
     local myTank = nil
     for _, v in pairs(workspace:GetDescendants()) do
         if v:IsA("VehicleSeat") and v.Name == "Driver" then
@@ -387,6 +365,7 @@ RunService.RenderStepped:Connect(function()
     if not barrel then barrel = myChar:FindFirstChild("HumanoidRootPart") end
     if not barrel then return end
 
+    -- Если нашли танк - стреляем от ствола, иначе от камеры
     local startPos = barrel.Position
     local lookDir = barrel.CFrame.LookVector 
     if not myTank then lookDir = Camera.CFrame.LookVector end
@@ -421,11 +400,8 @@ RunService.RenderStepped:Connect(function()
         
         if onScreen1 and onScreen2 then
             local line = CreateDraw("Line", {
-                From = Vector2.new(p1.X, p1.Y),
-                To = Vector2.new(p2.X, p2.Y),
-                Color = Config.Color_Ballistic,
-                Thickness = 1,
-                Visible = true
+                From = Vector2.new(p1.X, p1.Y), To = Vector2.new(p2.X, p2.Y),
+                Color = Config.Color_Ballistic, Thickness = 1, Visible = true
             })
             table.insert(BallisticLines, line)
         end
