@@ -113,17 +113,22 @@ BallisticsTab:CreateToggle({
    Callback = function(Value) Config.Ballistics_Enabled = Value end,
 })
 
-BallisticsTab:CreateDropdown({
-   Name = "Тип снаряда (Скорость)",
-   Options = {"Артиллерия (1350)", "Кумулятив (905)", "Фугас (800)", "Бронебойный (1050)"},
-   CurrentOption = {"Артиллерия (1350)"},
-   MultipleOptions = false,
-   Flag = "ProjectileType",
-   Callback = function(Option)
-       if Option[1] == "Артиллерия (1350)" then UpdateSpeed("Arta")
-       elseif Option[1] == "Кумулятив (905)" then UpdateSpeed("HEAT")
-       elseif Option[1] == "Фугас (800)" then UpdateSpeed("HE")
-       elseif Option[1] == "Бронебойный (1050)" then UpdateSpeed("AP") end
+BallisticsTab:CreateToggle({
+   Name = "Показ Баллистики", CurrentValue = false,
+   Callback = function(Value) Config.Ballistics_Enabled = Value end,
+})
+
+BallisticsTab:CreateButton({
+   Name = "Сделать калибровочный выстрел",
+   Callback = function()
+       -- Включаем режим калибровки (ждем выстрел)
+       Config.IsCalibrating = true
+       -- Текст на экране
+       Rayfield:Notify({
+           Title = "Калибровка",
+           Content = "Стреляй из пушки! Скрипт ловит скорость...",
+           Duration = 5,
+       })
    end,
 })
 -- [КОНЕЦ] МОДУЛЬ 1
@@ -336,40 +341,53 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 -- [КОНЕЦ] МОДУЛЬ 3
-
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ТОЧНАЯ)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (КАЛИБРОВКА)
 -- ==========================================
 local BallisticLines = {}
-local currentSpeed = 1350 -- По умолчанию для арты
 
--- Слушаем изменение скорости из меню
--- (Мы добавим дропдаун в Модуль 1 чуть позже, а пока просто переменная)
-local function UpdateSpeed(type)
-    if type == "Arta" then currentSpeed = 1350
-    elseif type == "HEAT" then currentSpeed = 905
-    elseif type == "AP" then currentSpeed = 1050 -- Примерная скорость для бронебойного
-    elseif type == "HE" then currentSpeed = 800  -- Примерная скорость для фугаса
-    end
-end
+-- Глобальные переменные для калибровки
+local CalibratedSpeed = 3300 -- Стандартная скорость (пока не откалибровано)
+local IsCalibrating = false  -- Ждем ли мы выстрел для замера
 
--- Ловим снаряд
-local muzzlePos = nil
-local shotDir = nil
-local lastShotTime = 0
-
+-- Ловим выстрел для калибровки
 workspace.DescendantAdded:Connect(function(obj)
     if obj.Name == "Tank_Projectile" and obj:IsA("BasePart") then
         task.spawn(function()
-            for i = 1, 15 do
+            local startPos = nil
+            -- Ждем, пока снаряд вылетит на карту
+            for i = 1, 20 do
                 task.wait(0.01)
                 if obj and obj.Parent then
                     local pos = obj.Position
                     if math.abs(pos.X) < 100000 and math.abs(pos.Z) < 100000 then
-                        muzzlePos = pos
-                        shotDir = obj.CFrame.LookVector
-                        lastShotTime = tick()
+                        startPos = pos
                         break
+                    end
+                end
+            end
+            
+            if not startPos then return end
+            local lastPos = startPos
+            task.wait(0.1) -- Замеряем
+            
+            if obj and obj.Parent then
+                local newPos = obj.Position
+                local dist = (newPos - lastPos).Magnitude
+                local realSpeed = dist / 0.1
+                
+                -- Если скорость адекватная, сохраняем её
+                if realSpeed > 50 and realSpeed < 10000 then
+                    CalibratedSpeed = realSpeed
+                    print("=== КАЛИБРОВКА УСПЕШНА: " .. math.floor(CalibratedSpeed) .. " studs/s ===")
+                    
+                    if IsCalibrating then
+                        IsCalibrating = false
+                        Rayfield:Notify({
+                            Title = "Калибровка завершена!",
+                            Content = "Скорость снаряда: " .. math.floor(CalibratedSpeed) .. " studs/s",
+                            Duration = 4,
+                        })
                     end
                 end
             end
@@ -377,35 +395,32 @@ workspace.DescendantAdded:Connect(function(obj)
     end
 end)
 
+-- Постоянная отрисовка линий (пока включена галочка)
 RunService.RenderStepped:Connect(function()
     for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
     BallisticLines = {}
 
     if not Config.Ballistics_Enabled then return end
-    if not muzzlePos or not shotDir then return end
-    
-    -- Линия живет 10 секунд
-    if tick() - lastShotTime > 10 then
-        muzzlePos = nil
-        shotDir = nil
-        return
-    end
 
-    local startPos = muzzlePos
-    local lookDir = shotDir
-    
-    local timeStep = 0.01
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+
+    -- Берем старт от КАМЕРЫ (всегда видно и не нужно искать ствол)
+    local startPos = Camera.CFrame.Position
+    local lookDir = Camera.CFrame.LookVector
+
+    local timeStep = 0.02
     local currentPos = startPos
-    local currentVel = lookDir * currentSpeed
+    local currentVel = lookDir * CalibratedSpeed
     local points = {}
 
-    for i = 1, 200 do
+    for i = 1, 300 do
         table.insert(points, currentPos)
         currentVel = currentVel + Vector3.new(0, -196.2 * timeStep, 0)
         local nextPos = currentPos + (currentVel * timeStep)
         
         local rayParams = RaycastParams.new()
-        rayParams.FilterDescendantsInstances = {LocalPlayer.Character}
+        rayParams.FilterDescendantsInstances = {myChar}
         rayParams.FilterType = Enum.RaycastFilterType.Exclude
         local rayResult = workspace:Raycast(currentPos, nextPos - currentPos, rayParams)
         
@@ -416,6 +431,7 @@ RunService.RenderStepped:Connect(function()
         currentPos = nextPos
     end
 
+    -- Рисуем линию
     for i = 1, #points - 1 do
         local p1, onScreen1 = Camera:WorldToViewportPoint(points[i])
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
