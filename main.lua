@@ -1,7 +1,8 @@
 -- ==========================================
--- MTC CHEAT | FINAL WORKING VERSION (HULL FIX)
+-- MTC CHEAT | RAYFIELD EDITION (MODULAR)
 -- ==========================================
 
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Camera = workspace.CurrentCamera
@@ -9,29 +10,28 @@ local LocalPlayer = Players.LocalPlayer
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
+-- ==========================================
+-- [НАЧАЛО] МОДУЛЬ 0: КОНФИГ (НАСТРОЙКИ)
+-- ==========================================
 local Config = {
     RemoveFog = true,
-    ESP_SniperLine = true,
-    IgnoreTeam = true,
     Freecam = false,
+    IgnoreTeam = true,
     
     Player_Box = true,
     Player_Name = true,
     Player_Health = true,
     Tank_Glow = true,
     Tank_Name = true,
-    Drone_Box = true,
-    Drone_Name = true,
+    ESP_SniperLine = true,
     
     Ballistics_Enabled = true,
-    Ballistics_Speed = 500, 
-    Ballistics_Splash = 15,
+    Ballistics_Speed = 500,
     
     MaxDist = 2000,
     Color_Enemy = Color3.fromRGB(255, 50, 50),
     Color_Team = Color3.fromRGB(50, 255, 50),
     Color_Tank = Color3.fromRGB(255, 165, 0),
-    Color_Drone = Color3.fromRGB(200, 50, 255),
     Color_Sniper = Color3.fromRGB(255, 0, 0),
     Color_Ballistic = Color3.fromRGB(255, 255, 0)
 }
@@ -45,192 +45,98 @@ if Config.RemoveFog then
         end
     end)
 end
+-- [КОНЕЦ] МОДУЛЬ 0
+
 
 -- ==========================================
--- UI (МЕНЮ)
+-- [НАЧАЛО] МОДУЛЬ 1: МЕНЮ RAYFIELD
 -- ==========================================
-local UI = { 
-    Open = true, Objects = {}, ToggleKey = Enum.KeyCode.RightShift, 
-    Tabs = {"Visuals", "Players", "Tanks", "Drones", "Ballistics"}, 
-    CurrentTab = "Visuals", TabButtons = {}, ContentButtons = {},
-    MouseX = 0, MouseY = 0, Dragging = false, DragOffset = Vector2.new(0,0),
-    ClickCooldown = 0
-}
+local Window = Rayfield:CreateWindow({
+   Name = "MTC Cheat | Rayfield",
+   LoadingTitle = "Загрузка MTC Cheat...",
+   LoadingSubtitle = "by Bogdan",
+   ConfigurationSaving = { Enabled = false },
+   KeySystem = false
+})
 
-local function CreateUI(class, props)
-    local obj = Drawing.new(class)
-    for k, v in pairs(props) do obj[k] = v end
-    table.insert(UI.Objects, obj)
-    return obj
-end
+local VisualsTab = Window:CreateTab("Visuals", nil)
+local PlayersTab = Window:CreateTab("Players", nil)
+local TanksTab = Window:CreateTab("Tanks", nil)
+local BallisticsTab = Window:CreateTab("Ballistics", nil)
 
-local function SafeRemove(obj)
-    if obj then pcall(function() obj:Remove() end) end
-end
+VisualsTab:CreateToggle({
+   Name = "Убрать туман",
+   CurrentValue = true,
+   Callback = function(Value) Config.RemoveFog = Value end,
+})
 
-local MainFrame = CreateUI("Square", {Size = Vector2.new(500, 360), Color = Color3.fromRGB(15, 15, 20), Filled = true, Visible = true, Transparency = 0.1})
-local SideBar = CreateUI("Square", {Size = Vector2.new(120, 360), Color = Color3.fromRGB(20, 20, 28), Filled = true, Visible = true})
-local Title = CreateUI("Text", {Text = "MTC Cheat | v2.0", Size = 20, Color = Color3.fromRGB(255, 255, 255), Visible = true, Outline = true})
+VisualsTab:CreateToggle({
+   Name = "Свободная камера (Freecam)",
+   CurrentValue = false,
+   Callback = function(Value) Config.Freecam = Value end,
+})
 
-MainFrame.Position = Vector2.new(150, 150)
-SideBar.Position = MainFrame.Position
-Title.Position = MainFrame.Position + Vector2.new(15, 15)
+VisualsTab:CreateToggle({
+   Name = "Игнорировать союзников",
+   CurrentValue = true,
+   Callback = function(Value) Config.IgnoreTeam = Value end,
+})
 
-UserInputService.InputBegan:Connect(function(input, gpe)
-    if gpe then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton1 then
-        local mPos = input.Position
-        if mPos.X >= MainFrame.Position.X and mPos.X <= MainFrame.Position.X + MainFrame.Size.X and
-           mPos.Y >= MainFrame.Position.Y and mPos.Y <= MainFrame.Position.Y + MainFrame.Size.Y then
-            if mPos.Y <= MainFrame.Position.Y + 30 then
-                UI.Dragging = true
-                UI.DragOffset = Vector2.new(mPos.X - MainFrame.Position.X, mPos.Y - MainFrame.Position.Y)
-            end
-        end
-    end
-end)
+PlayersTab:CreateToggle({
+   Name = "Квадраты (Box)",
+   CurrentValue = true,
+   Callback = function(Value) Config.Player_Box = Value end,
+})
 
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 then UI.Dragging = false end
-end)
+PlayersTab:CreateToggle({
+   Name = "Имена (Name)",
+   CurrentValue = true,
+   Callback = function(Value) Config.Player_Name = Value end,
+})
 
-UserInputService.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement then
-        UI.MouseX, UI.MouseY = input.Position.X, input.Position.Y
-    end
-end)
+PlayersTab:CreateToggle({
+   Name = "Здоровье (HP)",
+   CurrentValue = true,
+   Callback = function(Value) Config.Player_Health = Value end,
+})
 
-UserInputService.InputBegan:Connect(function(input, gpe)
-    if gpe then return end
-    if input.KeyCode == UI.ToggleKey then
-        UI.Open = not UI.Open
-        for _, obj in pairs(UI.Objects) do if obj ~= nil then obj.Visible = UI.Open end end
-    end
-end)
+TanksTab:CreateToggle({
+   Name = "Фуллбрайт (Glow)",
+   CurrentValue = true,
+   Callback = function(Value) Config.Tank_Glow = Value end,
+})
 
-RunService.RenderStepped:Connect(function()
-    if UI.Dragging and UI.Open then
-        local newPos = Vector2.new(UI.MouseX - UI.DragOffset.X, UI.MouseY - UI.DragOffset.Y)
-        local delta = newPos - MainFrame.Position
-        MainFrame.Position = newPos
-        SideBar.Position = newPos
-        Title.Position = newPos + Vector2.new(15, 15)
-        for _, obj in pairs(UI.Objects) do
-            if obj ~= MainFrame and obj ~= SideBar and obj ~= Title then
-                obj.Position = obj.Position + delta
-            end
-        end
-    end
-end)
+TanksTab:CreateToggle({
+   Name = "Имена (Name)",
+   CurrentValue = true,
+   Callback = function(Value) Config.Tank_Name = Value end,
+})
 
-local function UpdateContent()
-    for _, btn in pairs(UI.ContentButtons) do SafeRemove(btn) end
-    UI.ContentButtons = {}
+TanksTab:CreateToggle({
+   Name = "Луч от ствола (Sniper Line)",
+   CurrentValue = true,
+   Callback = function(Value) Config.ESP_SniperLine = Value end,
+})
 
-    local startX = MainFrame.Position.X + 140
-    local startY = MainFrame.Position.Y + 60
-    local spacing = 30
+BallisticsTab:CreateToggle({
+   Name = "Включить Баллистику",
+   CurrentValue = true,
+   Callback = function(Value) Config.Ballistics_Enabled = Value end,
+})
 
-    local function AddToggle(text, key, isEnabled)
-        local btn = CreateUI("Text", {
-            Text = (isEnabled and "[ ON ] " or "[ OFF ] ") .. text,
-            Size = 16,
-            Color = isEnabled and Color3.fromRGB(50, 255, 50) or Color3.fromRGB(255, 50, 50),
-            Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true
-        })
-        table.insert(UI.ContentButtons, btn)
-        startY = startY + spacing
-    end
+BallisticsTab:CreateSlider({
+   Name = "Скорость снаряда",
+   Range = {50, 3000},
+   Increment = 10,
+   Suffix = " studs/s",
+   CurrentValue = 500,
+   Callback = function(Value) Config.Ballistics_Speed = Value end,
+})
+-- [КОНЕЦ] МОДУЛЬ 1
 
-    local function AddButton(text)
-        local btn = CreateUI("Text", {
-            Text = text, Size = 16, Color = Color3.fromRGB(100, 150, 255),
-            Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true
-        })
-        table.insert(UI.ContentButtons, btn)
-        startY = startY + spacing
-    end
-
-    if UI.CurrentTab == "Visuals" then
-        AddToggle("Убрать туман", "RemoveFog", Config.RemoveFog)
-        AddToggle("Луч от ствола", "ESP_SniperLine", Config.ESP_SniperLine)
-        AddToggle("Игнор союзников", "IgnoreTeam", Config.IgnoreTeam)
-        AddToggle("Свободная камера", "Freecam", Config.Freecam)
-    elseif UI.CurrentTab == "Players" then
-        AddToggle("Квадраты", "Player_Box", Config.Player_Box)
-        AddToggle("Имена", "Player_Name", Config.Player_Name)
-        AddToggle("Здоровье", "Player_Health", Config.Player_Health)
-    elseif UI.CurrentTab == "Tanks" then
-        AddToggle("Фуллбрайт", "Tank_Glow", Config.Tank_Glow)
-        AddToggle("Имена", "Tank_Name", Config.Tank_Name)
-    elseif UI.CurrentTab == "Drones" then
-        AddToggle("Квадраты", "Drone_Box", Config.Drone_Box)
-        AddToggle("Имена", "Drone_Name", Config.Drone_Name)
-    elseif UI.CurrentTab == "Ballistics" then
-        AddToggle("Баллистика", "Ballistics_Enabled", Config.Ballistics_Enabled)
-        AddButton("Скорость: " .. Config.Ballistics_Speed .. " (+50)")
-        AddButton("Радиус: " .. Config.Ballistics_Splash .. " (+5)")
-    end
-end
-
-local tabY = 60
-for _, tabName in ipairs(UI.Tabs) do
-    local btn = CreateUI("Text", {Text = tabName, Size = 16, Color = Color3.fromRGB(150, 150, 150), Visible = true, Position = MainFrame.Position + Vector2.new(15, tabY), Outline = true})
-    if tabName == UI.CurrentTab then btn.Color = Color3.fromRGB(255, 255, 255) end
-    tabY = tabY + 30
-    table.insert(UI.TabButtons, btn)
-end
-UpdateContent()
-
-RunService.RenderStepped:Connect(function()
-    if not UI.Open then return end
-    if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-        if tick() - UI.ClickCooldown < 0.15 then return end
-        UI.ClickCooldown = tick()
-        
-        local mPos = UserInputService:GetMouseLocation()
-        
-        for i, btn in ipairs(UI.TabButtons) do
-            if mPos.X >= btn.Position.X and mPos.X <= btn.Position.X + btn.TextBounds.X and
-               mPos.Y >= btn.Position.Y and mPos.Y <= btn.Position.Y + btn.TextBounds.Y then
-                for _, tBtn in pairs(UI.TabButtons) do tBtn.Color = Color3.fromRGB(150, 150, 150) end
-                btn.Color = Color3.fromRGB(255, 255, 255)
-                UI.CurrentTab = UI.Tabs[i]
-                UpdateContent()
-                return
-            end
-        end
-
-        for i, btn in ipairs(UI.ContentButtons) do
-            if mPos.X >= btn.Position.X and mPos.X <= btn.Position.X + btn.TextBounds.X and
-               mPos.Y >= btn.Position.Y and mPos.Y <= btn.Position.Y + btn.TextBounds.Y then
-               
-                if UI.CurrentTab == "Ballistics" then
-                    if i == 1 then Config.Ballistics_Enabled = not Config.Ballistics_Enabled
-                    elseif i == 2 then Config.Ballistics_Speed = Config.Ballistics_Speed + 50
-                    elseif i == 3 then Config.Ballistics_Splash = Config.Ballistics_Splash + 5 end
-                    UpdateContent()
-                    return
-                end
-
-                local keys = {}
-                if UI.CurrentTab == "Visuals" then keys = {"RemoveFog", "ESP_SniperLine", "IgnoreTeam", "Freecam"}
-                elseif UI.CurrentTab == "Players" then keys = {"Player_Box", "Player_Name", "Player_Health"}
-                elseif UI.CurrentTab == "Tanks" then keys = {"Tank_Glow", "Tank_Name"}
-                elseif UI.CurrentTab == "Drones" then keys = {"Drone_Box", "Drone_Name"} end
-                
-                if keys[i] then
-                    Config[keys[i]] = not Config[keys[i]]
-                    UpdateContent()
-                end
-                return
-            end
-        end
-    end
-end)
 
 -- ==========================================
--- FREECAM
+-- [НАЧАЛО] МОДУЛЬ 2: FREECAM
 -- ==========================================
 local freecamPos = Vector3.new(0,0,0)
 local freecamRot = CFrame.new(0,0,0)
@@ -285,9 +191,11 @@ RunService.RenderStepped:Connect(function()
         end
     end
 end)
+-- [КОНЕЦ] МОДУЛЬ 2
+
 
 -- ==========================================
--- ESP (ФИКС ПОД HULL)
+-- [НАЧАЛО] МОДУЛЬ 3: ESP (ВИЗУАЛЫ)
 -- ==========================================
 local Drawings = {}
 
@@ -302,50 +210,19 @@ end
 
 local function DestroyPlayerVisuals(player)
     if Drawings[player] then
-        for _, obj in pairs(Drawings[player]) do SafeRemove(obj) end
+        for _, obj in pairs(Drawings[player]) do 
+            pcall(function() obj:Remove() end) 
+        end
         Drawings[player] = nil
     end
 end
 
 Players.PlayerRemoving:Connect(DestroyPlayerVisuals)
 
--- Функция для поиска модели Hull по сиденью Driver
-local function GetTankModel(player)
-    local char = player.Character
-    if not char then return nil end
-    
-    -- Ищем внутри персонажа сиденье Driver
-    local driverSeat = char:FindFirstChild("Driver", true) or char:FindFirstChild("Driver")
-    if driverSeat then
-        -- Если сиденье есть, родительская модель - это танк
-        local model = driverSeat.Parent
-        while model and not model:IsA("Model") do
-            model = model.Parent
-        end
-        if model then return model end
-    end
-    
-    -- Если сиденья нет (или мы смотрим на врага), ищем в Workspace по дистанции
-    local myChar = LocalPlayer.Character
-    if myChar and myChar:FindFirstChild("HumanoidRootPart") then
-        local myPos = myChar.HumanoidRootPart.Position
-        local closestModel = nil
-        local shortestDist = 999999
-        for _, v in pairs(workspace:GetDescendants()) do
-            if v:IsA("Model") and (v.Name == "Hull" or v.Name == "Tank" or v:FindFirstChild("Turret1Base")) then
-                local root = v.PrimaryPart or v:FindFirstChild("HumanoidRootPart") or v:FindFirstChildWhichIsA("BasePart")
-                if root then
-                    local dist = (root.Position - myPos).Magnitude
-                    if dist < shortestDist then
-                        shortestDist = dist
-                        closestModel = v
-                    end
-                end
-            end
-        end
-        return closestModel
-    end
-    return nil
+local function CreateDraw(class, props)
+    local obj = Drawing.new(class)
+    for k, v in pairs(props) do obj[k] = v end
+    return obj
 end
 
 RunService.RenderStepped:Connect(function()
@@ -359,10 +236,16 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
-            -- Пытаемся найти танк
-            local tankModel = GetTankModel(player)
-            local isTank = (tankModel ~= nil)
-            local isDrone = char:FindFirstChild("Drone") or char:FindFirstChild("Rotor")
+            local isTank = false
+            local tankModel = nil
+            for _, v in pairs(char:GetDescendants()) do
+                if string.find(string.lower(v.Name), "turret") or v.Name == "Hull" then
+                    isTank = true
+                    tankModel = v.Parent
+                    while tankModel and not tankModel:IsA("Model") do tankModel = tankModel.Parent end
+                    break
+                end
+            end
 
             local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso")
             if not rootPart then
@@ -376,34 +259,26 @@ RunService.RenderStepped:Connect(function()
                 local dist = (Camera.CFrame.Position - rootPart.Position).Magnitude
                 local pos, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
                 
-                local needVisuals = false
-                if (isTank and (Config.Tank_Glow or Config.Tank_Name)) or 
-                   (isDrone and (Config.Drone_Box or Config.Drone_Name)) or 
-                   (not isTank and not isDrone and (Config.Player_Box or Config.Player_Name or Config.Player_Health)) then
-                    needVisuals = true
-                end
-
-                if not needVisuals or not onScreen or dist > Config.MaxDist then
+                if not onScreen or dist > Config.MaxDist then
                     DestroyPlayerVisuals(player)
                     continue
                 end
 
                 if not Drawings[player] then
                     Drawings[player] = {
-                        Box = CreateUI("Square", {Thickness = 1.5, Filled = false, Visible = false}),
-                        Glow = CreateUI("Square", {Thickness = 1, Filled = true, Visible = false}),
-                        Name = CreateUI("Text", {Size = 14, Center = true, Outline = true, Visible = false}),
-                        HealthBg = CreateUI("Square", {Thickness = 1, Color = Color3.fromRGB(0, 0, 0), Filled = true, Visible = false}),
-                        HealthBar = CreateUI("Square", {Thickness = 1, Filled = true, Visible = false}),
-                        Distance = CreateUI("Text", {Size = 12, Center = true, Outline = true, Color = Color3.fromRGB(255, 255, 255), Visible = false}),
-                        SniperLine = CreateUI("Line", {Thickness = 2, Visible = false})
+                        Box = CreateDraw("Square", {Thickness = 1.5, Filled = false, Visible = false}),
+                        Glow = CreateDraw("Square", {Thickness = 1, Filled = true, Visible = false}),
+                        Name = CreateDraw("Text", {Size = 14, Center = true, Outline = true, Visible = false}),
+                        HealthBg = CreateDraw("Square", {Thickness = 1, Color = Color3.fromRGB(0, 0, 0), Filled = true, Visible = false}),
+                        HealthBar = CreateDraw("Square", {Thickness = 1, Filled = true, Visible = false}),
+                        Distance = CreateDraw("Text", {Size = 12, Center = true, Outline = true, Color = Color3.fromRGB(255, 255, 255), Visible = false}),
+                        SniperLine = CreateDraw("Line", {Thickness = 2, Visible = false})
                     }
                 end
                 
                 local d = Drawings[player]
                 local color = Config.Color_Enemy
                 if isTank then color = Config.Color_Tank 
-                elseif isDrone then color = Config.Color_Drone 
                 elseif isTeammate then color = Config.Color_Team end
 
                 local baseHeight, baseWidth = 50, 30
@@ -420,25 +295,24 @@ RunService.RenderStepped:Connect(function()
                     d.Glow.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
                 else d.Glow.Visible = false end
 
-                if (not isTank and not isDrone and Config.Player_Box) or (isDrone and Config.Drone_Box) then
+                if (not isTank and Config.Player_Box) then
                     d.Box.Visible = true
                     d.Box.Color = color
                     d.Box.Size = Vector2.new(boxWidth, boxHeight)
                     d.Box.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
                 else d.Box.Visible = false end
 
-                local showName = (not isTank and not isDrone and Config.Player_Name) or (isTank and Config.Tank_Name) or (isDrone and Config.Drone_Name)
+                local showName = (not isTank and Config.Player_Name) or (isTank and Config.Tank_Name)
                 if showName then
                     d.Name.Visible = true
                     local displayName = player.Name
-                    if isTank then displayName = "[TANK] " .. player.Name
-                    elseif isDrone then displayName = "[DRONE] " .. player.Name end
+                    if isTank then displayName = "[TANK] " .. player.Name end
                     d.Name.Text, d.Name.Color = displayName, color
                     d.Name.Position = Vector2.new(pos.X, pos.Y - boxHeight/2 - 18)
                 else d.Name.Visible = false end
 
                 local humanoid = char:FindFirstChild("Humanoid")
-                if not isTank and not isDrone and Config.Player_Health and humanoid then
+                if not isTank and Config.Player_Health and humanoid then
                     d.HealthBg.Visible = true
                     d.HealthBar.Visible = true
                     local hpPerc = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
@@ -452,9 +326,9 @@ RunService.RenderStepped:Connect(function()
                 d.Distance.Text = "[" .. math.floor(dist) .. "m]"
                 d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
 
-                if Config.ESP_SniperLine and isTank and tankModel then
-                    -- Берем башню из модели Hull
-                    local barrel = tankModel:FindFirstChild("Turret1Base", true) or tankModel:FindFirstChild("Turret2Base", true) or tankModel:FindFirstChild("Turret3Base", true) or rootPart
+                if Config.ESP_SniperLine and isTank then
+                    local barrel = rootPart
+                    if tankModel then barrel = tankModel:FindFirstChild("Turret1Base", true) or rootPart end
                     local lookDir = barrel.CFrame.LookVector
                     local pStart, _ = Camera:WorldToViewportPoint(barrel.Position)
                     local pEnd, _ = Camera:WorldToViewportPoint(barrel.Position + (lookDir * 150))
@@ -476,50 +350,46 @@ RunService.RenderStepped:Connect(function()
         end
     end
 end)
+-- [КОНЕЦ] МОДУЛЬ 3
+
 
 -- ==========================================
--- БАЛЛИСТИКА (ОТ TURRET1BASE)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА
 -- ==========================================
 local BallisticLines = {}
-local SplashCircle = CreateUI("Circle", {Thickness = 2, Color = Config.Color_Ballistic, Filled = false, Visible = false})
 
 RunService.RenderStepped:Connect(function()
-    for _, line in ipairs(BallisticLines) do SafeRemove(line) end
+    for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
     BallisticLines = {}
 
-    if not Config.Ballistics_Enabled then 
-        SplashCircle.Visible = false
-        return 
-    end
+    if not Config.Ballistics_Enabled then return end
 
     local myChar = LocalPlayer.Character
     if not myChar then return end
 
-    -- Ищем модель нашего танка через сиденье Driver
-    local driverSeat = myChar:FindFirstChild("Driver", true) or myChar:FindFirstChild("Driver")
     local myTank = nil
-    if driverSeat then
-        myTank = driverSeat.Parent
-        while myTank and not myTank:IsA("Model") do myTank = myTank.Parent end
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("VehicleSeat") and v.Name == "Driver" then
+            local model = v.Parent
+            while model and not model:IsA("Model") do model = model.Parent end
+            if model then
+                local playerInSeat = v.Occupant
+                if playerInSeat and playerInSeat.Parent == myChar then
+                    myTank = model
+                    break
+                end
+            end
+        end
     end
 
     local barrel = nil
-    if myTank then
-        barrel = myTank:FindFirstChild("Turret1Base", true)
-    end
-
-    -- Если не нашли башню танка, стреляем от головы по камере
-    if not barrel then
-        barrel = myChar:FindFirstChild("HumanoidRootPart")
-    end
+    if myTank then barrel = myTank:FindFirstChild("Turret1Base", true) end
+    if not barrel then barrel = myChar:FindFirstChild("HumanoidRootPart") end
     if not barrel then return end
 
-    -- Если мы нашли башню, стреляем ОТ СТВОЛА, иначе ОТ КАМЕРЫ
     local startPos = barrel.Position
     local lookDir = barrel.CFrame.LookVector 
-    if not myTank then
-        lookDir = Camera.CFrame.LookVector 
-    end
+    if not myTank then lookDir = Camera.CFrame.LookVector end
     
     local timeStep = 0.05
     local currentPos = startPos
@@ -550,7 +420,7 @@ RunService.RenderStepped:Connect(function()
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
         
         if onScreen1 and onScreen2 then
-            local line = CreateUI("Line", {
+            local line = CreateDraw("Line", {
                 From = Vector2.new(p1.X, p1.Y),
                 To = Vector2.new(p2.X, p2.Y),
                 Color = Config.Color_Ballistic,
@@ -560,18 +430,5 @@ RunService.RenderStepped:Connect(function()
             table.insert(BallisticLines, line)
         end
     end
-
-    if hitPos then
-        local screenHit, onScreenHit = Camera:WorldToViewportPoint(hitPos)
-        if onScreenHit then
-            local edgePos = Camera:WorldToViewportPoint(hitPos + Vector3.new(Config.Ballistics_Splash, 0, 0))
-            local screenRadius = math.abs(screenHit.X - edgePos.X)
-            
-            SplashCircle.Position = Vector2.new(screenHit.X, screenHit.Y)
-            SplashCircle.Radius = screenRadius
-            SplashCircle.Visible = true
-        end
-    else
-        SplashCircle.Visible = false
-    end
 end)
+-- [КОНЕЦ] МОДУЛЬ 4
