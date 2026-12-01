@@ -1,5 +1,5 @@
 -- ==========================================
--- MTC CHEAT | FULL UI + ESP (FIX TANKS)
+-- MTC CHEAT | FULL UI + ESP (BOXES ONLY)
 -- ==========================================
 
 local Players = game:GetService("Players")
@@ -15,7 +15,7 @@ local Config = {
     Player_Box = false,
     Player_Name = false,
     Player_Health = false,
-    Tank_Highlight = false,
+    Tank_Box = false,      -- Заменили фуллбрайт на квадрат
     Tank_Name = false,
     Drone_Box = false,
     Drone_Name = false,
@@ -23,7 +23,7 @@ local Config = {
     MaxDist = 5000,
     Color_Enemy = Color3.fromRGB(255, 50, 50),
     Color_Team = Color3.fromRGB(50, 255, 50),
-    Color_Tank = Color3.fromRGB(255, 165, 0),
+    Color_Tank = Color3.fromRGB(255, 165, 0), -- Оранжевый для танков
     Color_Drone = Color3.fromRGB(200, 50, 255),
     Color_Sniper = Color3.fromRGB(255, 0, 0)
 }
@@ -140,7 +140,7 @@ local function UpdateContent()
         local header2 = CreateUI("Text", {Text = "--- TANKS ---", Size = 12, Color = Color3.fromRGB(150, 150, 150), Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true})
         table.insert(UI.ContentButtons, header2)
         startY = startY + spacing
-        AddToggle("Фуллбрайт (Glow)", "Tank_Highlight")
+        AddToggle("Квадраты (Box)", "Tank_Box") -- ТЕПЕРЬ КВАДРАТЫ
         AddToggle("Имена (Name)", "Tank_Name")
         startY = startY + 5
         
@@ -193,7 +193,7 @@ RunService.RenderStepped:Connect(function()
                mPos.Y >= btn.Position.Y and mPos.Y <= btn.Position.Y + btn.TextBounds.Y then
                 local keys = {}
                 if UI.CurrentTab == "Visuals" then 
-                    keys = {"Player_Box", "Player_Name", "Player_Health", "Tank_Highlight", "Tank_Name", "Drone_Box", "Drone_Name", "RemoveFog", "ESP_SniperLine"}
+                    keys = {"Player_Box", "Player_Name", "Player_Health", "Tank_Box", "Tank_Name", "Drone_Box", "Drone_Name", "RemoveFog", "ESP_SniperLine"}
                 elseif UI.CurrentTab == "Settings" then keys = {"IgnoreTeam"} end
                 
                 local keyIndex = 1
@@ -226,10 +226,9 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- ESP + HIGHLIGHT (ФИКС)
+-- ESP (ТОЛЬКО КВАДРАТЫ)
 -- ==========================================
 local Drawings = {}
-local Highlights = {}
 
 local function IsVisible(targetPart)
     local myChar = LocalPlayer.Character
@@ -244,10 +243,6 @@ local function DestroyPlayerVisuals(player)
     if Drawings[player] then
         for _, obj in pairs(Drawings[player]) do SafeRemove(obj) end
         Drawings[player] = nil
-    end
-    if Highlights[player] then
-        pcall(function() Highlights[player]:Destroy() end)
-        Highlights[player] = nil
     end
 end
 
@@ -264,16 +259,16 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
-            -- ЖЕСТКАЯ ПРОВЕРКА НА ТАНК (Сиденье или много деталей)
+            -- Поиск танка
             local isTank = false
-            if char:FindFirstChild("VehicleSeat", true) or #char:GetChildren() > 15 then 
-                isTank = true 
+            if char:FindFirstChild("VehicleSeat", true) or char:FindFirstChild("Driver", true) then
+                isTank = true
             end
             
             local isDrone = false
             if char:FindFirstChild("Rotor") or char:FindFirstChild("Propeller") or string.find(string.lower(char.Name), "drone") then isDrone = true end
 
-            local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Hull")
+            local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Hull") or char:FindFirstChild("Driver")
             if not rootPart then
                 for _, v in pairs(char:GetDescendants()) do
                     if v:IsA("BasePart") and not v:IsA("VehicleSeat") then rootPart = v; break end
@@ -286,7 +281,7 @@ RunService.RenderStepped:Connect(function()
                 local pos, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
                 
                 local needVisuals = false
-                if (isTank and (Config.Tank_Highlight or Config.Tank_Name)) or 
+                if (isTank and (Config.Tank_Box or Config.Tank_Name)) or 
                    (isDrone and (Config.Drone_Box or Config.Drone_Name)) or 
                    (not isTank and not isDrone and (Config.Player_Box or Config.Player_Name or Config.Player_Health)) then
                     needVisuals = true
@@ -310,35 +305,19 @@ RunService.RenderStepped:Connect(function()
                     elseif isDrone then color = Config.Color_Drone 
                     elseif isTeammate then color = Config.Color_Team end
 
-                    -- ФУЛЛБРАЙТ (Включается на любую модель, похожую на танк)
-                    if isTank and Config.Tank_Highlight then
-                        if not Highlights[player] or Highlights[player].Parent ~= char then
-                            if Highlights[player] then pcall(function() Highlights[player]:Destroy() end) end
-                            Highlights[player] = Instance.new("Highlight")
-                            Highlights[player].Parent = char
-                        end
-                        Highlights[player].Enabled = true
-                        Highlights[player].FillColor = color
-                        Highlights[player].OutlineColor = color
-                        Highlights[player].FillTransparency = visible and 0.2 or 0.85
-                        Highlights[player].OutlineTransparency = visible and 0 or 0.5
-                    elseif Highlights[player] then
-                        pcall(function() Highlights[player]:Destroy() end)
-                        Highlights[player] = nil
-                    end
-
                     local boxHeight, boxWidth = 50, 30
-                    if isTank then boxHeight, boxWidth = 80, 60 end
+                    -- ДЕЛАЕМ КВАДРАТЫ НА ТАНКИ БОЛЬШЕ
+                    if isTank then boxHeight, boxWidth = 120, 80 end
 
-                    -- Квадраты только для пехоты и дронов
-                    if (not isTank and not isDrone and Config.Player_Box) or (isDrone and Config.Drone_Box) then
+                    -- КВАДРАТЫ (Теперь для всех)
+                    if (not isTank and not isDrone and Config.Player_Box) or (isTank and Config.Tank_Box) or (isDrone and Config.Drone_Box) then
                         d.Box.Visible = true
                         d.Box.Color = visible and color or Color3.fromRGB(150, 50, 50)
                         d.Box.Size = Vector2.new(boxWidth, boxHeight)
                         d.Box.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
                     else d.Box.Visible = false end
 
-                    -- Имена
+                    -- ИМЕНА
                     local showName = (not isTank and not isDrone and Config.Player_Name) or (isTank and Config.Tank_Name) or (isDrone and Config.Drone_Name)
                     if showName then
                         d.Name.Visible = true
@@ -349,6 +328,7 @@ RunService.RenderStepped:Connect(function()
                         d.Name.Position = Vector2.new(pos.X, pos.Y - boxHeight/2 - 18)
                     else d.Name.Visible = false end
 
+                    -- Здоровье
                     local humanoid = char:FindFirstChild("Humanoid")
                     if not isTank and not isDrone and Config.Player_Health and humanoid then
                         d.HealthBg.Visible = true
@@ -362,7 +342,7 @@ RunService.RenderStepped:Connect(function()
 
                     -- Луч от ствола
                     if Config.ESP_SniperLine and isTank then
-                        local turret = char:FindFirstChild("Turret1Base") or char:FindFirstChild("TurretBase") or rootPart
+                        local turret = char:FindFirstChild("Turret1Base") or char:FindFirstChild("TurretBase") or char:FindFirstChild("Gun") or char:FindFirstChild("Barrel") or rootPart
                         local lookDir = turret.CFrame.LookVector
                         local pStart, _ = Camera:WorldToViewportPoint(turret.Position)
                         local pEnd, _ = Camera:WorldToViewportPoint(turret.Position + (lookDir * 1000))
