@@ -1,5 +1,5 @@
 -- ==========================================
--- MTC CHEAT | FULL UI + ESP + BALLISTICS + FREECAM (FIXED)
+-- MTC CHEAT | FINAL WORKING VERSION (HULL FIX)
 -- ==========================================
 
 local Players = game:GetService("Players")
@@ -70,13 +70,12 @@ end
 
 local MainFrame = CreateUI("Square", {Size = Vector2.new(500, 360), Color = Color3.fromRGB(15, 15, 20), Filled = true, Visible = true, Transparency = 0.1})
 local SideBar = CreateUI("Square", {Size = Vector2.new(120, 360), Color = Color3.fromRGB(20, 20, 28), Filled = true, Visible = true})
-local Title = CreateUI("Text", {Text = "MTC Cheat | v1.0", Size = 20, Color = Color3.fromRGB(255, 255, 255), Visible = true, Outline = true})
+local Title = CreateUI("Text", {Text = "MTC Cheat | v2.0", Size = 20, Color = Color3.fromRGB(255, 255, 255), Visible = true, Outline = true})
 
 MainFrame.Position = Vector2.new(150, 150)
 SideBar.Position = MainFrame.Position
 Title.Position = MainFrame.Position + Vector2.new(15, 15)
 
--- Обработка кликов меню
 UserInputService.InputBegan:Connect(function(input, gpe)
     if gpe then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -183,11 +182,10 @@ for _, tabName in ipairs(UI.Tabs) do
 end
 UpdateContent()
 
--- Обработка кликов кнопок
 RunService.RenderStepped:Connect(function()
     if not UI.Open then return end
     if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-        if tick() - UI.ClickCooldown < 0.15 then return end -- Задержка чтобы не спамило
+        if tick() - UI.ClickCooldown < 0.15 then return end
         UI.ClickCooldown = tick()
         
         local mPos = UserInputService:GetMouseLocation()
@@ -232,7 +230,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- FREECAM (С блокировкой движения)
+-- FREECAM
 -- ==========================================
 local freecamPos = Vector3.new(0,0,0)
 local freecamRot = CFrame.new(0,0,0)
@@ -241,7 +239,6 @@ local ControlsFrozen = false
 RunService.RenderStepped:Connect(function()
     if Config.Freecam then
         if not ControlsFrozen then
-            -- Отключаем управление персонажем
             local char = LocalPlayer.Character
             if char and char:FindFirstChildOfClass("Humanoid") then
                 local humanoid = char:FindFirstChildOfClass("Humanoid")
@@ -267,14 +264,13 @@ RunService.RenderStepped:Connect(function()
         if UserInputService:IsKeyDown(Enum.KeyCode.Space) then freecamPos = freecamPos + Vector3.new(0, speed, 0) end
         
         local delta = UserInputService:GetMouseDelta()
-        if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
             freecamRot = freecamRot * CFrame.Angles(0, math.rad(-delta.X), 0) * CFrame.Angles(math.rad(-delta.Y), 0, 0)
         end
         
         Camera.CFrame = CFrame.new(freecamPos) * freecamRot
     else
         if ControlsFrozen then
-            -- Возвращаем управление
             local char = LocalPlayer.Character
             if char and char:FindFirstChildOfClass("Humanoid") then
                 local humanoid = char:FindFirstChildOfClass("Humanoid")
@@ -291,7 +287,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- ESP (ИСПРАВЛЕНО)
+-- ESP (ФИКС ПОД HULL)
 -- ==========================================
 local Drawings = {}
 
@@ -313,6 +309,45 @@ end
 
 Players.PlayerRemoving:Connect(DestroyPlayerVisuals)
 
+-- Функция для поиска модели Hull по сиденью Driver
+local function GetTankModel(player)
+    local char = player.Character
+    if not char then return nil end
+    
+    -- Ищем внутри персонажа сиденье Driver
+    local driverSeat = char:FindFirstChild("Driver", true) or char:FindFirstChild("Driver")
+    if driverSeat then
+        -- Если сиденье есть, родительская модель - это танк
+        local model = driverSeat.Parent
+        while model and not model:IsA("Model") do
+            model = model.Parent
+        end
+        if model then return model end
+    end
+    
+    -- Если сиденья нет (или мы смотрим на врага), ищем в Workspace по дистанции
+    local myChar = LocalPlayer.Character
+    if myChar and myChar:FindFirstChild("HumanoidRootPart") then
+        local myPos = myChar.HumanoidRootPart.Position
+        local closestModel = nil
+        local shortestDist = 999999
+        for _, v in pairs(workspace:GetDescendants()) do
+            if v:IsA("Model") and (v.Name == "Hull" or v.Name == "Tank" or v:FindFirstChild("Turret1Base")) then
+                local root = v.PrimaryPart or v:FindFirstChild("HumanoidRootPart") or v:FindFirstChildWhichIsA("BasePart")
+                if root then
+                    local dist = (root.Position - myPos).Magnitude
+                    if dist < shortestDist then
+                        shortestDist = dist
+                        closestModel = v
+                    end
+                end
+            end
+        end
+        return closestModel
+    end
+    return nil
+end
+
 RunService.RenderStepped:Connect(function()
     for _, player in pairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and player.Character then
@@ -324,11 +359,10 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
-            -- Упрощенный поиск танка, чтобы ESP не отваливалось
-            local isTank = false
-            local isDrone = false
-            if char:FindFirstChild("Barrel1Base", true) or char:FindFirstChild("Turret") or string.find(string.lower(char.Name), "tank") then isTank = true end
-            if char:FindFirstChild("Drone") or char:FindFirstChild("Rotor") then isDrone = true end
+            -- Пытаемся найти танк
+            local tankModel = GetTankModel(player)
+            local isTank = (tankModel ~= nil)
+            local isDrone = char:FindFirstChild("Drone") or char:FindFirstChild("Rotor")
 
             local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso")
             if not rootPart then
@@ -372,7 +406,6 @@ RunService.RenderStepped:Connect(function()
                 elseif isDrone then color = Config.Color_Drone 
                 elseif isTeammate then color = Config.Color_Team end
 
-                -- Динамический размер
                 local baseHeight, baseWidth = 50, 30
                 if isTank then baseHeight, baseWidth = 80, 60 end
                 local scaleFactor = math.clamp(300 / dist, 0.5, 2.5) 
@@ -419,9 +452,9 @@ RunService.RenderStepped:Connect(function()
                 d.Distance.Text = "[" .. math.floor(dist) .. "m]"
                 d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
 
-                -- Короткий луч от ствола (150 стадов)
-                if Config.ESP_SniperLine and isTank then
-                    local barrel = char:FindFirstChild("Barrel1Base", true) or char:FindFirstChild("Barrel", true) or rootPart
+                if Config.ESP_SniperLine and isTank and tankModel then
+                    -- Берем башню из модели Hull
+                    local barrel = tankModel:FindFirstChild("Turret1Base", true) or tankModel:FindFirstChild("Turret2Base", true) or tankModel:FindFirstChild("Turret3Base", true) or rootPart
                     local lookDir = barrel.CFrame.LookVector
                     local pStart, _ = Camera:WorldToViewportPoint(barrel.Position)
                     local pEnd, _ = Camera:WorldToViewportPoint(barrel.Position + (lookDir * 150))
@@ -445,7 +478,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- БАЛЛИСТИКА (ИСПРАВЛЕНО)
+-- БАЛЛИСТИКА (ОТ TURRET1BASE)
 -- ==========================================
 local BallisticLines = {}
 local SplashCircle = CreateUI("Circle", {Thickness = 2, Color = Config.Color_Ballistic, Filled = false, Visible = false})
@@ -462,16 +495,31 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar then return end
 
-    -- Берем ствол (Barrel1Base)
-    local barrel = myChar:FindFirstChild("Barrel1Base", true) or myChar:FindFirstChild("Barrel", true)
+    -- Ищем модель нашего танка через сиденье Driver
+    local driverSeat = myChar:FindFirstChild("Driver", true) or myChar:FindFirstChild("Driver")
+    local myTank = nil
+    if driverSeat then
+        myTank = driverSeat.Parent
+        while myTank and not myTank:IsA("Model") do myTank = myTank.Parent end
+    end
+
+    local barrel = nil
+    if myTank then
+        barrel = myTank:FindFirstChild("Turret1Base", true)
+    end
+
+    -- Если не нашли башню танка, стреляем от головы по камере
     if not barrel then
         barrel = myChar:FindFirstChild("HumanoidRootPart")
     end
     if not barrel then return end
 
-    -- ВАЖНО: используем CFrame.LookVector от ствола, чтобы линия шла от орудия
+    -- Если мы нашли башню, стреляем ОТ СТВОЛА, иначе ОТ КАМЕРЫ
     local startPos = barrel.Position
     local lookDir = barrel.CFrame.LookVector 
+    if not myTank then
+        lookDir = Camera.CFrame.LookVector 
+    end
     
     local timeStep = 0.05
     local currentPos = startPos
@@ -479,7 +527,6 @@ RunService.RenderStepped:Connect(function()
     local points = {}
     local hitPos = nil
 
-    -- Симуляция
     for i = 1, 100 do
         table.insert(points, currentPos)
         currentVel = currentVel + Vector3.new(0, -196.2 * timeStep, 0)
@@ -498,7 +545,6 @@ RunService.RenderStepped:Connect(function()
         currentPos = nextPos
     end
 
-    -- Рисуем линию
     for i = 1, #points - 1 do
         local p1, onScreen1 = Camera:WorldToViewportPoint(points[i])
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
@@ -515,7 +561,6 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- Рисуем круг осколков
     if hitPos then
         local screenHit, onScreenHit = Camera:WorldToViewportPoint(hitPos)
         if onScreenHit then
