@@ -1,5 +1,5 @@
 -- ==========================================
--- MTC CHEAT | FULL UI + ESP (BOXES ONLY)
+-- MTC CHEAT | FULL UI + ESP (DYNAMIC BOX + REAL DIST)
 -- ==========================================
 
 local Players = game:GetService("Players")
@@ -15,7 +15,7 @@ local Config = {
     Player_Box = false,
     Player_Name = false,
     Player_Health = false,
-    Tank_Box = false,      -- Заменили фуллбрайт на квадрат
+    Tank_Box = false,
     Tank_Name = false,
     Drone_Box = false,
     Drone_Name = false,
@@ -23,7 +23,7 @@ local Config = {
     MaxDist = 5000,
     Color_Enemy = Color3.fromRGB(255, 50, 50),
     Color_Team = Color3.fromRGB(50, 255, 50),
-    Color_Tank = Color3.fromRGB(255, 165, 0), -- Оранжевый для танков
+    Color_Tank = Color3.fromRGB(255, 165, 0),
     Color_Drone = Color3.fromRGB(200, 50, 255),
     Color_Sniper = Color3.fromRGB(255, 0, 0)
 }
@@ -140,7 +140,7 @@ local function UpdateContent()
         local header2 = CreateUI("Text", {Text = "--- TANKS ---", Size = 12, Color = Color3.fromRGB(150, 150, 150), Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true})
         table.insert(UI.ContentButtons, header2)
         startY = startY + spacing
-        AddToggle("Квадраты (Box)", "Tank_Box") -- ТЕПЕРЬ КВАДРАТЫ
+        AddToggle("Квадраты (Box)", "Tank_Box")
         AddToggle("Имена (Name)", "Tank_Name")
         startY = startY + 5
         
@@ -226,7 +226,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- ESP (ТОЛЬКО КВАДРАТЫ)
+-- ESP (ДИНАМИЧЕСКИЙ РАЗМЕР + РЕАЛЬНЫЕ МЕТРЫ)
 -- ==========================================
 local Drawings = {}
 
@@ -259,11 +259,8 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
-            -- Поиск танка
             local isTank = false
-            if char:FindFirstChild("VehicleSeat", true) or char:FindFirstChild("Driver", true) then
-                isTank = true
-            end
+            if char:FindFirstChild("VehicleSeat", true) or char:FindFirstChild("Driver", true) then isTank = true end
             
             local isDrone = false
             if char:FindFirstChild("Rotor") or char:FindFirstChild("Propeller") or string.find(string.lower(char.Name), "drone") then isDrone = true end
@@ -305,11 +302,14 @@ RunService.RenderStepped:Connect(function()
                     elseif isDrone then color = Config.Color_Drone 
                     elseif isTeammate then color = Config.Color_Team end
 
-                    local boxHeight, boxWidth = 50, 30
-                    -- ДЕЛАЕМ КВАДРАТЫ НА ТАНКИ БОЛЬШЕ
-                    if isTank then boxHeight, boxWidth = 120, 80 end
+                    -- Динамический размер
+                    local distFactor = math.clamp(1 - (dist / Config.MaxDist), 0.1, 1)
+                    local baseHeight, baseWidth = 50, 30
+                    if isTank then baseHeight, baseWidth = 100, 70 end
+                    
+                    local boxHeight = baseHeight * distFactor + 10
+                    local boxWidth = baseWidth * distFactor + 10
 
-                    -- КВАДРАТЫ (Теперь для всех)
                     if (not isTank and not isDrone and Config.Player_Box) or (isTank and Config.Tank_Box) or (isDrone and Config.Drone_Box) then
                         d.Box.Visible = true
                         d.Box.Color = visible and color or Color3.fromRGB(150, 50, 50)
@@ -317,7 +317,6 @@ RunService.RenderStepped:Connect(function()
                         d.Box.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
                     else d.Box.Visible = false end
 
-                    -- ИМЕНА
                     local showName = (not isTank and not isDrone and Config.Player_Name) or (isTank and Config.Tank_Name) or (isDrone and Config.Drone_Name)
                     if showName then
                         d.Name.Visible = true
@@ -328,7 +327,6 @@ RunService.RenderStepped:Connect(function()
                         d.Name.Position = Vector2.new(pos.X, pos.Y - boxHeight/2 - 18)
                     else d.Name.Visible = false end
 
-                    -- Здоровье
                     local humanoid = char:FindFirstChild("Humanoid")
                     if not isTank and not isDrone and Config.Player_Health and humanoid then
                         d.HealthBg.Visible = true
@@ -340,7 +338,6 @@ RunService.RenderStepped:Connect(function()
                         d.HealthBar.Color = Color3.fromRGB(255 * (1 - hpPerc), 255 * hpPerc, 0)
                     else d.HealthBg.Visible, d.HealthBar.Visible = false, false end
 
-                    -- Луч от ствола
                     if Config.ESP_SniperLine and isTank then
                         local turret = char:FindFirstChild("Turret1Base") or char:FindFirstChild("TurretBase") or char:FindFirstChild("Gun") or char:FindFirstChild("Barrel") or rootPart
                         local lookDir = turret.CFrame.LookVector
@@ -357,8 +354,9 @@ RunService.RenderStepped:Connect(function()
                         else d.SniperLine.Visible = false end
                     else d.SniperLine.Visible = false end
 
+                    -- РЕАЛЬНЫЕ МЕТРЫ (делим на 3.5, чтобы было похоже на правду)
                     d.Distance.Visible = true
-                    d.Distance.Text = "[" .. math.floor(dist) .. "m]"
+                    d.Distance.Text = "[" .. math.floor(dist / 3.5) .. "m]"
                     d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
 
                 else
