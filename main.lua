@@ -1,5 +1,5 @@
 -- ==========================================
--- MTC CHEAT | FULL UI + ESP (CLEAN VERSION)
+-- MTC CHEAT | FULL UI + ESP (FIX TANKS)
 -- ==========================================
 
 local Players = game:GetService("Players")
@@ -9,28 +9,17 @@ local LocalPlayer = Players.LocalPlayer
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
--- ВСЁ ВЫКЛЮЧЕНО ПО УМОЛЧАНИЮ
 local Config = {
-    -- Visuals
     RemoveFog = false,
     ESP_SniperLine = false,
-    
-    -- Players
     Player_Box = false,
     Player_Name = false,
     Player_Health = false,
-    
-    -- Tanks
     Tank_Highlight = false,
     Tank_Name = false,
-    
-    -- Drones
     Drone_Box = false,
     Drone_Name = false,
-    
-    -- Settings
     IgnoreTeam = true, 
-    
     MaxDist = 5000,
     Color_Enemy = Color3.fromRGB(255, 50, 50),
     Color_Team = Color3.fromRGB(50, 255, 50),
@@ -39,9 +28,6 @@ local Config = {
     Color_Sniper = Color3.fromRGB(255, 0, 0)
 }
 
--- ==========================================
--- UI (МЕНЮ)
--- ==========================================
 local UI = { 
     Open = true, Objects = {}, ToggleKey = Enum.KeyCode.RightShift, 
     Tabs = {"Visuals", "Settings"}, 
@@ -61,7 +47,6 @@ local function SafeRemove(obj)
     if obj then pcall(function() obj:Remove() end) end
 end
 
--- Красивая менюшка
 local MainFrame = CreateUI("Square", {Size = Vector2.new(450, 360), Color = Color3.fromRGB(12, 12, 16), Filled = true, Visible = true, Transparency = 0.1})
 local SideBar = CreateUI("Square", {Size = Vector2.new(110, 360), Color = Color3.fromRGB(18, 18, 24), Filled = true, Visible = true})
 local Title = CreateUI("Text", {Text = "MTC Cheat", Size = 18, Color = Color3.fromRGB(255, 255, 255), Visible = true, Outline = true})
@@ -123,7 +108,6 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Отрисовка контента (теперь всё в одной вкладке)
 local function UpdateContent()
     for _, btn in pairs(UI.ContentButtons) do SafeRemove(btn) end
     UI.ContentButtons = {}
@@ -145,45 +129,31 @@ local function UpdateContent()
     end
 
     if UI.CurrentTab == "Visuals" then
-        -- Блок Игроки
         local header1 = CreateUI("Text", {Text = "--- PLAYERS ---", Size = 12, Color = Color3.fromRGB(150, 150, 150), Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true})
         table.insert(UI.ContentButtons, header1)
         startY = startY + spacing
-        
         AddToggle("Квадраты (Box)", "Player_Box")
         AddToggle("Имена (Name)", "Player_Name")
         AddToggle("Здоровье (HP)", "Player_Health")
-        
-        -- Отступ
         startY = startY + 5
         
-        -- Блок Танки
         local header2 = CreateUI("Text", {Text = "--- TANKS ---", Size = 12, Color = Color3.fromRGB(150, 150, 150), Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true})
         table.insert(UI.ContentButtons, header2)
         startY = startY + spacing
-        
         AddToggle("Фуллбрайт (Glow)", "Tank_Highlight")
         AddToggle("Имена (Name)", "Tank_Name")
-        
-        -- Отступ
         startY = startY + 5
         
-        -- Блок Дроны
         local header3 = CreateUI("Text", {Text = "--- DRONES ---", Size = 12, Color = Color3.fromRGB(150, 150, 150), Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true})
         table.insert(UI.ContentButtons, header3)
         startY = startY + spacing
-        
         AddToggle("Квадраты (Box)", "Drone_Box")
         AddToggle("Имена (Name)", "Drone_Name")
-        
-        -- Отступ
         startY = startY + 5
         
-        -- Блок Разное (Туман, Луч)
         local header4 = CreateUI("Text", {Text = "--- MISC ---", Size = 12, Color = Color3.fromRGB(150, 150, 150), Position = Vector2.new(startX, startY), Visible = UI.Open, Outline = true})
         table.insert(UI.ContentButtons, header4)
         startY = startY + spacing
-        
         AddToggle("Убрать туман", "RemoveFog")
         AddToggle("Луч от ствола", "ESP_SniperLine")
         
@@ -192,7 +162,6 @@ local function UpdateContent()
     end
 end
 
--- Создание вкладок слева
 local tabY = 60
 for _, tabName in ipairs(UI.Tabs) do
     local btn = CreateUI("Text", {Text = tabName, Size = 16, Color = Color3.fromRGB(150, 150, 150), Visible = true, Position = MainFrame.Position + Vector2.new(15, tabY), Outline = true})
@@ -202,13 +171,11 @@ for _, tabName in ipairs(UI.Tabs) do
 end
 UpdateContent()
 
--- Обработка кликов
 RunService.RenderStepped:Connect(function()
     if not UI.Open or UI.ClickCooldown then return end
     if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
         local mPos = UserInputService:GetMouseLocation()
         
-        -- Клики по вкладкам
         for i, btn in ipairs(UI.TabButtons) do
             if mPos.X >= btn.Position.X and mPos.X <= btn.Position.X + btn.TextBounds.X and
                mPos.Y >= btn.Position.Y and mPos.Y <= btn.Position.Y + btn.TextBounds.Y then
@@ -221,20 +188,14 @@ RunService.RenderStepped:Connect(function()
             end
         end
 
-        -- Клики по кнопкам контента
         for i, btn in ipairs(UI.ContentButtons) do
             if mPos.X >= btn.Position.X and mPos.X <= btn.Position.X + btn.TextBounds.X and
                mPos.Y >= btn.Position.Y and mPos.Y <= btn.Position.Y + btn.TextBounds.Y then
-               
-                -- Собираем список кнопок для текущей вкладки (пропуская заголовки)
                 local keys = {}
                 if UI.CurrentTab == "Visuals" then 
                     keys = {"Player_Box", "Player_Name", "Player_Health", "Tank_Highlight", "Tank_Name", "Drone_Box", "Drone_Name", "RemoveFog", "ESP_SniperLine"}
-                elseif UI.CurrentTab == "Settings" then 
-                    keys = {"IgnoreTeam"} 
-                end
+                elseif UI.CurrentTab == "Settings" then keys = {"IgnoreTeam"} end
                 
-                -- Ищем нажатую кнопку среди реальных кнопок (не заголовков)
                 local keyIndex = 1
                 for _, contentBtn in ipairs(UI.ContentButtons) do
                     if contentBtn == btn and not string.find(btn.Text, "---") then
@@ -245,35 +206,27 @@ RunService.RenderStepped:Connect(function()
                             return
                         end
                     end
-                    if not string.find(contentBtn.Text, "---") then
-                        keyIndex = keyIndex + 1
-                    end
+                    if not string.find(contentBtn.Text, "---") then keyIndex = keyIndex + 1 end
                 end
             end
         end
     end
 end)
 
--- ==========================================
--- УБИРАЕМ ТУМАН (ЖЕСТКИЙ ФИКС)
--- ==========================================
 RunService.RenderStepped:Connect(function()
     if Config.RemoveFog then
         pcall(function()
             Lighting.FogEnd = 100000
             Lighting.FogStart = 100000
             for _, v in pairs(Lighting:GetChildren()) do
-                if v:IsA("Atmosphere") then 
-                    v.Density = 0 
-                    v.Haze = 0 
-                end
+                if v:IsA("Atmosphere") then v.Density = 0; v.Haze = 0 end
             end
         end)
     end
 end)
 
 -- ==========================================
--- ESP + HIGHLIGHT
+-- ESP + HIGHLIGHT (ФИКС)
 -- ==========================================
 local Drawings = {}
 local Highlights = {}
@@ -311,8 +264,14 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
-            local isTank = char:FindFirstChild("VehicleSeat", true) or char:FindFirstChild("Hull") or char:FindFirstChild("Turret1Base")
-            local isDrone = char:FindFirstChild("Rotor") or char:FindFirstChild("Propeller") or string.find(string.lower(char.Name), "drone")
+            -- ЖЕСТКАЯ ПРОВЕРКА НА ТАНК (Сиденье или много деталей)
+            local isTank = false
+            if char:FindFirstChild("VehicleSeat", true) or #char:GetChildren() > 15 then 
+                isTank = true 
+            end
+            
+            local isDrone = false
+            if char:FindFirstChild("Rotor") or char:FindFirstChild("Propeller") or string.find(string.lower(char.Name), "drone") then isDrone = true end
 
             local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Hull")
             if not rootPart then
@@ -351,6 +310,7 @@ RunService.RenderStepped:Connect(function()
                     elseif isDrone then color = Config.Color_Drone 
                     elseif isTeammate then color = Config.Color_Team end
 
+                    -- ФУЛЛБРАЙТ (Включается на любую модель, похожую на танк)
                     if isTank and Config.Tank_Highlight then
                         if not Highlights[player] or Highlights[player].Parent ~= char then
                             if Highlights[player] then pcall(function() Highlights[player]:Destroy() end) end
@@ -370,6 +330,7 @@ RunService.RenderStepped:Connect(function()
                     local boxHeight, boxWidth = 50, 30
                     if isTank then boxHeight, boxWidth = 80, 60 end
 
+                    -- Квадраты только для пехоты и дронов
                     if (not isTank and not isDrone and Config.Player_Box) or (isDrone and Config.Drone_Box) then
                         d.Box.Visible = true
                         d.Box.Color = visible and color or Color3.fromRGB(150, 50, 50)
@@ -377,6 +338,7 @@ RunService.RenderStepped:Connect(function()
                         d.Box.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
                     else d.Box.Visible = false end
 
+                    -- Имена
                     local showName = (not isTank and not isDrone and Config.Player_Name) or (isTank and Config.Tank_Name) or (isDrone and Config.Drone_Name)
                     if showName then
                         d.Name.Visible = true
@@ -398,6 +360,7 @@ RunService.RenderStepped:Connect(function()
                         d.HealthBar.Color = Color3.fromRGB(255 * (1 - hpPerc), 255 * hpPerc, 0)
                     else d.HealthBg.Visible, d.HealthBar.Visible = false, false end
 
+                    -- Луч от ствола
                     if Config.ESP_SniperLine and isTank then
                         local turret = char:FindFirstChild("Turret1Base") or char:FindFirstChild("TurretBase") or rootPart
                         local lookDir = turret.CFrame.LookVector
