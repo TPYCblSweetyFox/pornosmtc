@@ -1,5 +1,5 @@
 -- ==========================================
--- MTC CHEAT | FULL UI + ESP + BALLISTICS + FREECAM
+-- MTC CHEAT | FULL UI + ESP + BALLISTICS + FREECAM (FIXED)
 -- ==========================================
 
 local Players = game:GetService("Players")
@@ -53,7 +53,8 @@ local UI = {
     Open = true, Objects = {}, ToggleKey = Enum.KeyCode.RightShift, 
     Tabs = {"Visuals", "Players", "Tanks", "Drones", "Ballistics"}, 
     CurrentTab = "Visuals", TabButtons = {}, ContentButtons = {},
-    MouseX = 0, MouseY = 0, Dragging = false, DragOffset = Vector2.new(0,0)
+    MouseX = 0, MouseY = 0, Dragging = false, DragOffset = Vector2.new(0,0),
+    ClickCooldown = 0
 }
 
 local function CreateUI(class, props)
@@ -75,6 +76,7 @@ MainFrame.Position = Vector2.new(150, 150)
 SideBar.Position = MainFrame.Position
 Title.Position = MainFrame.Position + Vector2.new(15, 15)
 
+-- Обработка кликов меню
 UserInputService.InputBegan:Connect(function(input, gpe)
     if gpe then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -181,9 +183,13 @@ for _, tabName in ipairs(UI.Tabs) do
 end
 UpdateContent()
 
+-- Обработка кликов кнопок
 RunService.RenderStepped:Connect(function()
     if not UI.Open then return end
     if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        if tick() - UI.ClickCooldown < 0.15 then return end -- Задержка чтобы не спамило
+        UI.ClickCooldown = tick()
+        
         local mPos = UserInputService:GetMouseLocation()
         
         for i, btn in ipairs(UI.TabButtons) do
@@ -193,7 +199,7 @@ RunService.RenderStepped:Connect(function()
                 btn.Color = Color3.fromRGB(255, 255, 255)
                 UI.CurrentTab = UI.Tabs[i]
                 UpdateContent()
-                task.wait(0.2)
+                return
             end
         end
 
@@ -206,7 +212,6 @@ RunService.RenderStepped:Connect(function()
                     elseif i == 2 then Config.Ballistics_Speed = Config.Ballistics_Speed + 50
                     elseif i == 3 then Config.Ballistics_Splash = Config.Ballistics_Splash + 5 end
                     UpdateContent()
-                    task.wait(0.2)
                     return
                 end
 
@@ -220,20 +225,32 @@ RunService.RenderStepped:Connect(function()
                     Config[keys[i]] = not Config[keys[i]]
                     UpdateContent()
                 end
-                task.wait(0.2)
+                return
             end
         end
     end
 end)
 
 -- ==========================================
--- FREECAM
+-- FREECAM (С блокировкой движения)
 -- ==========================================
 local freecamPos = Vector3.new(0,0,0)
 local freecamRot = CFrame.new(0,0,0)
+local ControlsFrozen = false
 
 RunService.RenderStepped:Connect(function()
     if Config.Freecam then
+        if not ControlsFrozen then
+            -- Отключаем управление персонажем
+            local char = LocalPlayer.Character
+            if char and char:FindFirstChildOfClass("Humanoid") then
+                local humanoid = char:FindFirstChildOfClass("Humanoid")
+                humanoid.WalkSpeed = 0
+                humanoid.JumpPower = 0
+            end
+            ControlsFrozen = true
+        end
+
         if Camera.CameraType ~= Enum.CameraType.Scriptable then
             freecamPos = Camera.CFrame.Position
             freecamRot = Camera.CFrame.Rotation
@@ -256,6 +273,17 @@ RunService.RenderStepped:Connect(function()
         
         Camera.CFrame = CFrame.new(freecamPos) * freecamRot
     else
+        if ControlsFrozen then
+            -- Возвращаем управление
+            local char = LocalPlayer.Character
+            if char and char:FindFirstChildOfClass("Humanoid") then
+                local humanoid = char:FindFirstChildOfClass("Humanoid")
+                humanoid.WalkSpeed = 16
+                humanoid.JumpPower = 50
+            end
+            ControlsFrozen = false
+        end
+
         if Camera.CameraType == Enum.CameraType.Scriptable then
             Camera.CameraType = Enum.CameraType.Custom
         end
@@ -263,7 +291,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- ESP (БЕЗ HIGHLIGHT) + ДИНАМИЧЕСКИЕ БОКСЫ
+-- ESP (ИСПРАВЛЕНО)
 -- ==========================================
 local Drawings = {}
 
@@ -296,14 +324,13 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
+            -- Упрощенный поиск танка, чтобы ESP не отваливалось
             local isTank = false
             local isDrone = false
-            if char:FindFirstChild("VehicleSeat", true) or char:FindFirstChild("Engine") or char:FindFirstChild("Turret") or char:FindFirstChild("Barrel1Base", true) then isTank = true end
-            if char:FindFirstChild("Drone") or char:FindFirstChild("Rotor") or char:FindFirstChild("Propeller") then isDrone = true end
-            if string.find(string.lower(char.Name), "tank") or string.find(string.lower(player.Name), "tank") then isTank = true end
-            if string.find(string.lower(char.Name), "drone") or string.find(string.lower(player.Name), "drone") then isDrone = true end
+            if char:FindFirstChild("Barrel1Base", true) or char:FindFirstChild("Turret") or string.find(string.lower(char.Name), "tank") then isTank = true end
+            if char:FindFirstChild("Drone") or char:FindFirstChild("Rotor") then isDrone = true end
 
-            local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+            local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso")
             if not rootPart then
                 for _, v in pairs(char:GetDescendants()) do
                     if v:IsA("BasePart") then rootPart = v; break end
@@ -345,13 +372,9 @@ RunService.RenderStepped:Connect(function()
                 elseif isDrone then color = Config.Color_Drone 
                 elseif isTeammate then color = Config.Color_Team end
 
-                -- ДИНАМИЧЕСКИЙ РАЗМЕР БОКСА (зависит от дистанции)
-                -- Чем ближе, тем больше. Формула: (базовый_размер / дистанция) * множитель
-                local baseHeight = 80
-                local baseWidth = 60
-                if not isTank then baseHeight = 50; baseWidth = 30 end
-
-                -- Ограничиваем минимальный и максимальный размеры
+                -- Динамический размер
+                local baseHeight, baseWidth = 50, 30
+                if isTank then baseHeight, baseWidth = 80, 60 end
                 local scaleFactor = math.clamp(300 / dist, 0.5, 2.5) 
                 local boxHeight = baseHeight * scaleFactor
                 local boxWidth = baseWidth * scaleFactor
@@ -396,12 +419,11 @@ RunService.RenderStepped:Connect(function()
                 d.Distance.Text = "[" .. math.floor(dist) .. "m]"
                 d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
 
-                -- КОРОТКИЙ ЛУЧ ОТ СТВОЛА (150 стадов)
+                -- Короткий луч от ствола (150 стадов)
                 if Config.ESP_SniperLine and isTank then
                     local barrel = char:FindFirstChild("Barrel1Base", true) or char:FindFirstChild("Barrel", true) or rootPart
                     local lookDir = barrel.CFrame.LookVector
                     local pStart, _ = Camera:WorldToViewportPoint(barrel.Position)
-                    -- Рисуем луч длиной всего 150 стадов
                     local pEnd, _ = Camera:WorldToViewportPoint(barrel.Position + (lookDir * 150))
                     
                     local myPos = LocalPlayer.Character and LocalPlayer.Character.HumanoidRootPart.Position or Camera.CFrame.Position
@@ -423,7 +445,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- БАЛЛИСТИКА
+-- БАЛЛИСТИКА (ИСПРАВЛЕНО)
 -- ==========================================
 local BallisticLines = {}
 local SplashCircle = CreateUI("Circle", {Thickness = 2, Color = Config.Color_Ballistic, Filled = false, Visible = false})
@@ -440,13 +462,14 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar then return end
 
-    -- Берем ствол (Barrel1Base) или башню
-    local barrel = myChar:FindFirstChild("Barrel1Base", true) or myChar:FindFirstChild("Barrel", true) or myChar:FindFirstChild("Turret", true)
+    -- Берем ствол (Barrel1Base)
+    local barrel = myChar:FindFirstChild("Barrel1Base", true) or myChar:FindFirstChild("Barrel", true)
     if not barrel then
         barrel = myChar:FindFirstChild("HumanoidRootPart")
     end
     if not barrel then return end
 
+    -- ВАЖНО: используем CFrame.LookVector от ствола, чтобы линия шла от орудия
     local startPos = barrel.Position
     local lookDir = barrel.CFrame.LookVector 
     
