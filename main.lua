@@ -29,7 +29,7 @@ local Config = {
     Tank_Glow = false,
     Tank_Name = false,
     ESP_SniperLine = false,
-    LeadIndicator = false, -- <-- ДОБАВИЛИ УПРЕЖДЕНИЕ
+    LeadIndicator = false,
     
     -- Ballistics
     Ballistics_Enabled = false,
@@ -38,9 +38,15 @@ local Config = {
     IsCalibrating = false,  
     
     -- Settings / Effects
-    NoCameraShake = false,  -- <-- ДОБАВИЛИ ОТКЛЮЧЕНИЕ ТРЯСКИ
-    NoEffects = false,      -- <-- ДОБАВИЛИ ОТКЛЮЧЕНИЕ ЭФФЕКТОВ
-    ScriptEnabled = true,   -- Флаг работы скрипта
+    NoCameraShake = false,
+    NoEffects = false,
+    ScriptEnabled = true,
+
+    Watermark = true, -- Включить инфо-панель
+    
+    -- FUN (Звуки)
+    FunnySounds = false,          -- <--- ДОБАВИТЬ ВОТ ЭТО
+    CustomSoundFile = "aah.mp3",  -- <--- И ВОТ ЭТО
     
     -- Distance & Colors
     MaxDist = 2000,
@@ -53,11 +59,11 @@ local Config = {
 -- [КОНЕЦ] МОДУЛЬ 0
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 1: МЕНЮ RAYFIELD (ENGLISH)
+-- [НАЧАЛО] МОДУЛЬ 1: МЕНЮ RAYFIELD
 -- ==========================================
 local Window = Rayfield:CreateWindow({
    Name = "MTC Cheat | v2.0",
-   LoadingTitle = "Loading...",
+   LoadingTitle = "Загрузка...",
    LoadingSubtitle = "Made by AI Bogdan & TPYCbl",
    ConfigurationSaving = { Enabled = false },
    KeySystem = false
@@ -67,6 +73,7 @@ local VisualsTab = Window:CreateTab("Visuals", nil)
 local PlayersTab = Window:CreateTab("Players", nil)
 local TanksTab = Window:CreateTab("Tanks", nil)
 local BallisticsTab = Window:CreateTab("Ballistics", nil)
+local FunTab = Window:CreateTab("Fun", nil)
 local SettingsTab = Window:CreateTab("Settings", nil)
 
 -- Визуал
@@ -105,6 +112,11 @@ VisualsTab:CreateToggle({
            Lighting.Ambient = Color3.fromRGB(50, 50, 50)
        end
    end,
+})
+
+VisualsTab:CreateToggle({
+   Name = "Watermark (Инфо-панель)", CurrentValue = true,
+   Callback = function(Value) Config.Watermark = Value end,
 })
 
 VisualsTab:CreateToggle({
@@ -172,15 +184,25 @@ BallisticsTab:CreateButton({
    end,
 })
 
+-- Фан (Звуки)
+FunTab:CreateToggle({
+   Name = "Meme Sounds (Мемные звуки)", CurrentValue = false,
+   Callback = function(Value) Config.FunnySounds = Value end,
+})
+
+FunTab:CreateInput({
+   Name = "Файл звука (например aah.mp3)",
+   PlaceholderText = "aah.mp3",
+   RemoveTextAfterFocusLost = false,
+   Callback = function(Text)
+       Config.CustomSoundFile = Text
+   end,
+})
+
 -- Настройки
 SettingsTab:CreateToggle({
    Name = "Disable Camera Shake (Убрать тряску)", CurrentValue = false,
-   Callback = function(Value) 
-       Config.NoCameraShake = Value
-       if Value then
-           -- Отключаем тряску через CameraShaker (если есть) или просто переопределяем
-       end
-   end,
+   Callback = function(Value) Config.NoCameraShake = Value end,
 })
 
 SettingsTab:CreateButton({
@@ -612,3 +634,125 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 -- [КОНЕЦ] МОДУЛЬ 5
+
+-- ==========================================
+-- [НАЧАЛО] МОДУЛЬ 6: FUN (ЗВУКИ)
+-- ==========================================
+workspace.DescendantAdded:Connect(function(obj)
+    if not Config.ScriptEnabled then return end
+    if Config.FunnySounds then
+        if obj:IsA("Sound") then
+            task.wait(0.05)
+            
+            if obj and obj.Parent then
+                local soundName = string.lower(obj.Name)
+                if string.find(soundName, "explosion") or 
+                   string.find(soundName, "boom") or 
+                   string.find(soundName, "destroy") or
+                   string.find(soundName, "death") then
+                   
+                    -- Пытаемся загрузить локальный файл
+                    local success, soundId = pcall(function()
+                        return getcustomasset(Config.CustomSoundFile)
+                    end)
+                    
+                    if success and soundId then
+                        obj.SoundId = soundId
+                    else
+                        -- Если файл не найден, ставим стандартный Vine Boom
+                        obj.SoundId = "rbxassetid://131167258"
+                        print("Файл " .. Config.CustomSoundFile .. " не найден в папке экзекутора!")
+                    end
+                    
+                    obj.Volume = 5
+                    obj.PlaybackSpeed = 1
+                end
+            end
+        end
+    end
+end)
+-- [КОНЕЦ] МОДУЛЬ 6
+
+-- ==========================================
+-- [НАЧАЛО] МОДУЛЬ 7: WATERMARK (ИНФО-ПАНЕЛЬ)
+-- ==========================================
+local WM_Bg = Drawing.new("Square")
+WM_Bg.Size = Vector2.new(220, 75)
+WM_Bg.Color = Color3.fromRGB(15, 15, 20)
+WM_Bg.Filled = true
+WM_Bg.Transparency = 0.4
+WM_Bg.Visible = false
+
+local WM_Line = Drawing.new("Line")
+WM_Line.Color = Color3.fromRGB(255, 165, 0) -- Оранжевая полоска как на иконке
+WM_Line.Thickness = 3
+WM_Line.Visible = false
+
+local WM_Text = Drawing.new("Text")
+WM_Text.Size = 16
+WM_Text.Color = Color3.fromRGB(255, 255, 255)
+WM_Text.Outline = true
+WM_Text.Visible = false
+
+local wmPos = Vector2.new(20, 20) -- Начальная позиция
+local wmDragging = false
+local wmDragOffset = Vector2.new(0, 0)
+
+-- Перетаскивание Watermark
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe or not Config.Watermark then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local mPos = input.Position
+        if mPos.X >= wmPos.X and mPos.X <= wmPos.X + WM_Bg.Size.X and
+           mPos.Y >= wmPos.Y and mPos.Y <= wmPos.Y + WM_Bg.Size.Y then
+            wmDragging = true
+            wmDragOffset = Vector2.new(mPos.X - wmPos.X, mPos.Y - wmPos.Y)
+        end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        wmDragging = false
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        if wmDragging then
+            local mPos = input.Position
+            wmPos = Vector2.new(mPos.X - wmDragOffset.X, mPos.Y - wmDragOffset.Y)
+        end
+    end
+end)
+
+-- Обновление текста каждый кадр
+RunService.RenderStepped:Connect(function()
+    if not Config.ScriptEnabled or not Config.Watermark then
+        WM_Bg.Visible = false
+        WM_Line.Visible = false
+        WM_Text.Visible = false
+        return
+    end
+
+    WM_Bg.Position = wmPos
+    WM_Bg.Visible = true
+
+    WM_Line.From = wmPos + Vector2.new(0, 0)
+    WM_Line.To = wmPos + Vector2.new(4, WM_Bg.Size.Y)
+    WM_Line.Visible = true
+
+    -- Получаем пинг и FPS
+    local fps = math.floor(1 / RunService.RenderStepped:Wait())
+    -- ВАЖНО: Wait() в RenderStepped может подлагивать, используем встроенный метод
+    local realFps = math.floor(workspace:GetRealPhysicsFPS())
+    local ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+    
+    -- Время
+    local time = os.date("%H:%M:%S")
+
+    WM_Text.Position = wmPos + Vector2.new(15, 10)
+    WM_Text.Text = string.format("MTC Cheat | AI Bogdan & TPYCbl\nFPS: %d | Ping: %d ms\nTime: %s", realFps, ping, time)
+    WM_Text.Visible = true
+end)
+-- [КОНЕЦ] МОДУЛЬ 7
