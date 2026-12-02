@@ -28,14 +28,16 @@ local Config = {
     
     Ballistics_Enabled = false,
     Ballistics_Speed = 500,
+    CalibratedSpeed = 3300, -- Добавили для калибровки
+    IsCalibrating = false,  -- Добавили для калибровки
     
     MaxDist = 2000,
     Color_Enemy = Color3.fromRGB(255, 50, 50),
     Color_Team = Color3.fromRGB(50, 255, 50),
     Color_Tank = Color3.fromRGB(255, 165, 0),
     Color_Sniper = Color3.fromRGB(255, 0, 0),
-    Color_Ballistic = Color3.fromRGB(255, 255, 0)
-        ScriptEnabled = true, -- Флаг работы скрипта
+    Color_Ballistic = Color3.fromRGB(255, 255, 0), -- ВОТ ТУТ БЫЛА ПРОПУЩЕНА ЗАПЯТАЯ
+    ScriptEnabled = true -- Флаг работы скрипта
 }
 -- [КОНЕЦ] МОДУЛЬ 0
 
@@ -169,14 +171,16 @@ SettingsTab:CreateButton({
 -- [КОНЕЦ] МОДУЛЬ 1
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 2: FREECAM
+-- [НАЧАЛО] МОДУЛЬ 2: FREECAM (ГОРИЗОНТАЛЬНЫЙ)
 -- ==========================================
 local freecamPos = Vector3.new(0,0,0)
-local freecamRot = CFrame.new(0,0,0)
+local freecamYaw = 0
+local freecamPitch = 0
 local ControlsFrozen = false
 
 RunService.RenderStepped:Connect(function()
     if Config.Freecam then
+        -- Замораживаем персонажа
         if not ControlsFrozen then
             local char = LocalPlayer.Character
             if char and char:FindFirstChildOfClass("Humanoid") then
@@ -185,29 +189,44 @@ RunService.RenderStepped:Connect(function()
             end
             ControlsFrozen = true
         end
+
+        -- Инициализация
         if Camera.CameraType ~= Enum.CameraType.Scriptable then
             freecamPos = Camera.CFrame.Position
-            freecamRot = Camera.CFrame.Rotation
+            local look = Camera.CFrame.LookVector
+            freecamYaw = math.atan2(-look.X, -look.Z)
+            freecamPitch = math.asin(look.Y)
             Camera.CameraType = Enum.CameraType.Scriptable
         end
         
+        -- Движение на WASD (ВСЕГДА ГОРИЗОНТАЛЬНО)
         local speed = 1
         if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then speed = 5 end
         
-        -- Движение на WASD и Space
-        if UserInputService:IsKeyDown(Enum.KeyCode.W) then freecamPos = freecamPos + freecamRot.LookVector * speed end
-        if UserInputService:IsKeyDown(Enum.KeyCode.S) then freecamPos = freecamPos - freecamRot.LookVector * speed end
-        if UserInputService:IsKeyDown(Enum.KeyCode.A) then freecamPos = freecamPos - freecamRot.RightVector * speed end
-        if UserInputService:IsKeyDown(Enum.KeyCode.D) then freecamPos = freecamPos + freecamRot.RightVector * speed end
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then freecamPos = freecamPos + Vector3.new(0, speed, 0) end
+        -- Создаем горизонтальный вектор (игнорируем наклон камеры)
+        local flatRot = CFrame.fromEulerAnglesYXZ(0, freecamYaw, 0)
         
-        -- Вращение камеры при зажатой ЛКМ
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then freecamPos = freecamPos + flatRot.LookVector * speed end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then freecamPos = freecamPos - flatRot.LookVector * speed end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then freecamPos = freecamPos - flatRot.RightVector * speed end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then freecamPos = freecamPos + flatRot.RightVector * speed end
+        
+        -- Вертикальное движение (Space и Ctrl)
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then freecamPos = freecamPos + Vector3.new(0, speed, 0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then freecamPos = freecamPos - Vector3.new(0, speed, 0) end
+        
+        -- Вращение мышкой (ЛКМ)
         local delta = UserInputService:GetMouseDelta()
         if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-            freecamRot = freecamRot * CFrame.Angles(0, math.rad(-delta.X), 0) * CFrame.Angles(math.rad(-delta.Y), 0, 0)
+            freecamYaw = freecamYaw - math.rad(delta.X * 0.5)
+            freecamPitch = freecamPitch - math.rad(delta.Y * 0.5)
+            
+            -- Ограничиваем наклон (чтобы не переворачивалась)
+            freecamPitch = math.clamp(freecamPitch, math.rad(-89), math.rad(89))
         end
         
-        Camera.CFrame = CFrame.new(freecamPos) * freecamRot
+        -- Применяем позицию и вращение
+        Camera.CFrame = CFrame.new(freecamPos) * CFrame.fromEulerAnglesYXZ(freecamPitch, freecamYaw, 0)
     else
         if ControlsFrozen then
             local char = LocalPlayer.Character
