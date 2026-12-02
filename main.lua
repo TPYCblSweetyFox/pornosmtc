@@ -19,6 +19,7 @@ local Config = {
     Freecam = false,
     IgnoreTeam = false,
     Fullbright = false,
+    Watermark = true, -- Инфо-панель
     
     -- Players ESP
     Player_Box = false,
@@ -30,6 +31,9 @@ local Config = {
     Tank_Name = false,
     ESP_SniperLine = false,
     LeadIndicator = false,
+    ReloadTracker = false, -- Таймер КД
+    ReloadTime = 7,        -- Время КД в секундах
+    ModuleESP = false,     -- Подсветка БК/Двигателя
     
     -- Ballistics
     Ballistics_Enabled = false,
@@ -41,12 +45,10 @@ local Config = {
     NoCameraShake = false,
     NoEffects = false,
     ScriptEnabled = true,
-
-    Watermark = true, -- Включить инфо-панель
     
     -- FUN (Звуки)
-    FunnySounds = false,          -- <--- ДОБАВИТЬ ВОТ ЭТО
-    CustomSoundFile = "aah.mp3",  -- <--- И ВОТ ЭТО
+    FunnySounds = false,
+    CustomSoundFile = "aah.mp3",
     
     -- Distance & Colors
     MaxDist = 2000,
@@ -55,9 +57,6 @@ local Config = {
     Color_Tank = Color3.fromRGB(255, 165, 0),
     Color_Sniper = Color3.fromRGB(255, 0, 0),
     Color_Ballistic = Color3.fromRGB(255, 255, 0)
-    
-        ReloadTracker = false, -- Таймер перезарядки врагов
-    ReloadTime = 7,        -- Время перезарядки в секундах (подбери под игру)
 }
 -- [КОНЕЦ] МОДУЛЬ 0
 
@@ -169,6 +168,11 @@ TanksTab:CreateToggle({
 TanksTab:CreateToggle({
    Name = "Reload Tracker (Таймер КД)", CurrentValue = false,
    Callback = function(Value) Config.ReloadTracker = Value end,
+})
+
+TanksTab:CreateToggle({
+   Name = "Module ESP (Подсветка БК)", CurrentValue = false,
+   Callback = function(Value) Config.ModuleESP = Value end,
 })
 
 -- Баллистика
@@ -302,10 +306,10 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 2
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 3: ESP (ВИЗУАЛЫ + КД)
+-- [НАЧАЛО] МОДУЛЬ 3: ESP (ВИЗУАЛЫ + КД + МОДУЛИ)
 -- ==========================================
 local Drawings = {}
-local TankLastShot = {} -- Храним время последнего выстрела каждого танка
+local TankLastShot = {}
 
 local function DestroyPlayerVisuals(player)
     if Drawings[player] then
@@ -322,21 +326,18 @@ local function CreateDraw(class, props)
     return obj
 end
 
--- Отслеживаем выстрелы ВСЕХ танков
+-- Отслеживаем выстрелы для таймера
 workspace.DescendantAdded:Connect(function(obj)
     if obj.Name == "Tank_Projectile" and obj:IsA("BasePart") then
         task.spawn(function()
-            local pos = obj.Position
             for i = 1, 15 do
                 task.wait(0.01)
                 if obj and obj.Parent then
                     local p = obj.Position
                     if math.abs(p.X) < 100000 then
-                        -- Ищем ближайший танк к точке вылета снаряда
                         for _, player in pairs(Players:GetPlayers()) do
                             if player.Character then
-                                local char = player.Character
-                                for _, v in pairs(char:GetDescendants()) do
+                                for _, v in pairs(player.Character:GetDescendants()) do
                                     if v:IsA("BasePart") and string.find(string.lower(v.Name), "turret") then
                                         if (v.Position - p).Magnitude < 30 then
                                             TankLastShot[player] = tick()
@@ -396,7 +397,8 @@ RunService.RenderStepped:Connect(function()
                         HealthBg = CreateDraw("Square", {Thickness = 1, Color = Color3.fromRGB(0, 0, 0), Filled = true, Visible = false}),
                         HealthBar = CreateDraw("Square", {Thickness = 1, Filled = true, Visible = false}),
                         Distance = CreateDraw("Text", {Size = 12, Center = true, Outline = true, Color = Color3.fromRGB(255, 255, 255), Visible = false}),
-                        ReloadText = CreateDraw("Text", {Size = 16, Center = true, Outline = true, Visible = false})
+                        ReloadText = CreateDraw("Text", {Size = 16, Center = true, Outline = true, Visible = false}),
+                        ModuleBox = CreateDraw("Square", {Thickness = 2, Filled = false, Color = Color3.fromRGB(255, 50, 50), Visible = false})
                     }
                 end
                 
@@ -411,6 +413,7 @@ RunService.RenderStepped:Connect(function()
                 local boxHeight = baseHeight * scaleFactor
                 local boxWidth = baseWidth * scaleFactor
 
+                -- Фуллбрайт
                 if isTank and Config.Tank_Glow then
                     d.Glow.Visible = true
                     d.Glow.Color = color
@@ -427,6 +430,7 @@ RunService.RenderStepped:Connect(function()
                     d.Outline.Visible = false
                 end
 
+                -- Бокс
                 if (not isTank and Config.Player_Box) then
                     d.Box.Visible = true
                     d.Box.Color = color
@@ -466,7 +470,7 @@ RunService.RenderStepped:Connect(function()
                 d.Distance.Text = "[" .. math.floor(dist * 0.28) .. "m]"
                 d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
 
-                -- ТАЙМЕР ПЕРЕЗАРЯДКИ (Пункт 2)
+                -- ТАЙМЕР ПЕРЕЗАРЯДКИ
                 if isTank and Config.ReloadTracker then
                     local lastShot = TankLastShot[player]
                     if lastShot then
@@ -475,7 +479,6 @@ RunService.RenderStepped:Connect(function()
                             local timeLeft = Config.ReloadTime - timePassed
                             d.ReloadText.Visible = true
                             d.ReloadText.Text = string.format("RELOAD: %.1fs", timeLeft)
-                            -- Плавный переход от зеленого (свежий КД) к красному (готов стрелять)
                             d.ReloadText.Color = Color3.fromRGB(255 * (timePassed / Config.ReloadTime), 255 * (1 - (timePassed / Config.ReloadTime)), 0)
                             d.ReloadText.Position = Vector2.new(pos.X, pos.Y - boxHeight/2 - 38)
                         else
@@ -485,7 +488,6 @@ RunService.RenderStepped:Connect(function()
                             d.ReloadText.Position = Vector2.new(pos.X, pos.Y - boxHeight/2 - 38)
                         end
                     else
-                        -- Если еще не стрелял, показываем DANGER (он готов)
                         d.ReloadText.Visible = true
                         d.ReloadText.Text = "[ DANGER ]"
                         d.ReloadText.Color = Color3.fromRGB(255, 0, 0)
@@ -494,6 +496,24 @@ RunService.RenderStepped:Connect(function()
                 else
                     d.ReloadText.Visible = false
                 end
+
+                -- ПОДСВЕТКА МОДУЛЕЙ (БК, Двигатель)
+                d.ModuleBox.Visible = false
+                if isTank and Config.ModuleESP and tankModel then
+                    for _, v in pairs(tankModel:GetDescendants()) do
+                        if v:IsA("BasePart") and (string.find(string.lower(v.Name), "ammo") or string.find(string.lower(v.Name), "engine")) then
+                            local modPos, modOnScreen = Camera:WorldToViewportPoint(v.Position)
+                            if modOnScreen then
+                                -- Рисуем красный квадрат вокруг модуля
+                                d.ModuleBox.Visible = true
+                                d.ModuleBox.Size = Vector2.new(15, 15) -- Размер квадрата
+                                d.ModuleBox.Position = Vector2.new(modPos.X - 7.5, modPos.Y - 7.5)
+                                break -- Рисуем только первый найденный (чтобы не спамило)
+                            end
+                        end
+                    end
+                end
+
             else
                 DestroyPlayerVisuals(player)
             end
