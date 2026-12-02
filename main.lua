@@ -14,40 +14,51 @@ local Lighting = game:GetService("Lighting")
 -- [НАЧАЛО] МОДУЛЬ 0: КОНФИГ (ВСЕ ВЫКЛЮЧЕНО)
 -- ==========================================
 local Config = {
+    -- Visuals
     RemoveFog = false,
     Freecam = false,
     IgnoreTeam = false,
+    Fullbright = false,
     
+    -- Players ESP
     Player_Box = false,
     Player_Name = false,
     Player_Health = false,
     
+    -- Tanks ESP
     Tank_Glow = false,
     Tank_Name = false,
     ESP_SniperLine = false,
+    LeadIndicator = false, -- <-- ДОБАВИЛИ УПРЕЖДЕНИЕ
     
+    -- Ballistics
     Ballistics_Enabled = false,
     Ballistics_Speed = 500,
-    CalibratedSpeed = 3300, -- Добавили для калибровки
-    IsCalibrating = false,  -- Добавили для калибровки
+    CalibratedSpeed = 3300, 
+    IsCalibrating = false,  
     
+    -- Settings / Effects
+    NoCameraShake = false,  -- <-- ДОБАВИЛИ ОТКЛЮЧЕНИЕ ТРЯСКИ
+    NoEffects = false,      -- <-- ДОБАВИЛИ ОТКЛЮЧЕНИЕ ЭФФЕКТОВ
+    ScriptEnabled = true,   -- Флаг работы скрипта
+    
+    -- Distance & Colors
     MaxDist = 2000,
     Color_Enemy = Color3.fromRGB(255, 50, 50),
     Color_Team = Color3.fromRGB(50, 255, 50),
     Color_Tank = Color3.fromRGB(255, 165, 0),
     Color_Sniper = Color3.fromRGB(255, 0, 0),
-    Color_Ballistic = Color3.fromRGB(255, 255, 0), -- ВОТ ТУТ БЫЛА ПРОПУЩЕНА ЗАПЯТАЯ
-    ScriptEnabled = true -- Флаг работы скрипта
+    Color_Ballistic = Color3.fromRGB(255, 255, 0)
 }
 -- [КОНЕЦ] МОДУЛЬ 0
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 1: МЕНЮ RAYFIELD
+-- [НАЧАЛО] МОДУЛЬ 1: МЕНЮ RAYFIELD (ENGLISH)
 -- ==========================================
 local Window = Rayfield:CreateWindow({
    Name = "MTC Cheat | v2.0",
-   LoadingTitle = "Загрузка...",
-   LoadingSubtitle = "by Bogdan",
+   LoadingTitle = "Loading...",
+   LoadingSubtitle = "Made by AI Bogdan & TPYCbl",
    ConfigurationSaving = { Enabled = false },
    KeySystem = false
 })
@@ -60,7 +71,7 @@ local SettingsTab = Window:CreateTab("Settings", nil)
 
 -- Визуал
 VisualsTab:CreateToggle({
-   Name = "Убрать туман", CurrentValue = false,
+   Name = "Remove Fog (Убрать туман)", CurrentValue = false,
    Callback = function(Value) 
        Config.RemoveFog = Value 
        if Value then
@@ -70,102 +81,114 @@ VisualsTab:CreateToggle({
                if v:IsA("Atmosphere") then v.Density = 0; v.Haze = 0 end
            end
        else
-           Lighting.FogEnd = 1000 -- Возвращаем как было (примерно)
+           Lighting.FogEnd = 1000
            Lighting.FogStart = 0
        end
    end,
 })
 
 VisualsTab:CreateToggle({
-   Name = "Свободная камера (Freecam)", CurrentValue = false,
+   Name = "Freecam (Свободная камера)", CurrentValue = false,
    Callback = function(Value) Config.Freecam = Value end,
 })
 
 VisualsTab:CreateToggle({
-   Name = "Игнорировать союзников", CurrentValue = false,
+   Name = "Fullbright (Полная яркость)", CurrentValue = false,
+   Callback = function(Value) 
+       if Value then
+           Lighting.Brightness = 2
+           Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
+           Lighting.Ambient = Color3.fromRGB(200, 200, 200)
+       else
+           Lighting.Brightness = 1
+           Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 100)
+           Lighting.Ambient = Color3.fromRGB(50, 50, 50)
+       end
+   end,
+})
+
+VisualsTab:CreateToggle({
+   Name = "Ignore Team (Игнорировать союзников)", CurrentValue = false,
    Callback = function(Value) Config.IgnoreTeam = Value end,
 })
 
 -- Игроки
 PlayersTab:CreateSlider({
-   Name = "Дальность ESP (метры)",
+   Name = "ESP Max Distance (Дальность в метрах)",
    Range = {50, 2000}, Increment = 50, Suffix = "m",
    CurrentValue = 1000,
-   Callback = function(Value) Config.MaxDist = Value / 0.28 end, -- Переводим метры в студы (1 студ = 0.28 м)
+   Callback = function(Value) Config.MaxDist = Value / 0.28 end,
 })
 
 PlayersTab:CreateToggle({
-   Name = "Квадраты (Box)", CurrentValue = false,
+   Name = "Player Box (Квадраты пехоты)", CurrentValue = false,
    Callback = function(Value) Config.Player_Box = Value end,
 })
 
 PlayersTab:CreateToggle({
-   Name = "Имена (Name)", CurrentValue = false,
+   Name = "Player Name (Имена пехоты)", CurrentValue = false,
    Callback = function(Value) Config.Player_Name = Value end,
 })
 
 PlayersTab:CreateToggle({
-   Name = "Здоровье (HP)", CurrentValue = false,
+   Name = "Player Health (Здоровье пехоты)", CurrentValue = false,
    Callback = function(Value) Config.Player_Health = Value end,
 })
 
 -- Танки
 TanksTab:CreateToggle({
-   Name = "Фуллбрайт (Glow)", CurrentValue = false,
+   Name = "Tank Glow (Фуллбрайт танков)", CurrentValue = false,
    Callback = function(Value) Config.Tank_Glow = Value end,
 })
 
 TanksTab:CreateToggle({
-   Name = "Имена (Name)", CurrentValue = false,
+   Name = "Tank Name (Имена танков)", CurrentValue = false,
    Callback = function(Value) Config.Tank_Name = Value end,
 })
 
 TanksTab:CreateToggle({
-   Name = "Луч от ствола", CurrentValue = false,
-   Callback = function(Value) Config.ESP_SniperLine = Value end,
+   Name = "Lead Indicator (Упреждение)", CurrentValue = false,
+   Callback = function(Value) Config.LeadIndicator = Value end,
 })
 
 -- Баллистика
 BallisticsTab:CreateToggle({
-   Name = "Показ Баллистики", CurrentValue = false,
+   Name = "Show Ballistics (Показ баллистики)", CurrentValue = false,
    Callback = function(Value) Config.Ballistics_Enabled = Value end,
 })
 
 BallisticsTab:CreateSlider({
-   Name = "Скорость снаряда (studs/s)",
+   Name = "Shell Speed (Скорость снаряда)",
    Range = {100, 15000}, Increment = 10, Suffix = " studs/s",
    CurrentValue = 3300,
    Callback = function(Value) Config.CalibratedSpeed = Value end,
 })
 
 BallisticsTab:CreateButton({
-   Name = "Калибровка (сделать выстрел)",
+   Name = "Calibrate (Калибровка выстрелом)",
    Callback = function()
        Config.IsCalibrating = true
-       Rayfield:Notify({ Title = "Калибровка", Content = "Стреляй из пушки!", Duration = 5 })
+       Rayfield:Notify({ Title = "Calibration", Content = "Shoot your gun! (Стреляй!)", Duration = 5 })
    end,
 })
 
-BallisticsTab:CreateButton({
-   Name = "Отмена калибровки",
-   Callback = function()
-       Config.IsCalibrating = false
-       Rayfield:Notify({ Title = "Отмена", Content = "Калибровка отменена", Duration = 3 })
+-- Настройки
+SettingsTab:CreateToggle({
+   Name = "Disable Camera Shake (Убрать тряску)", CurrentValue = false,
+   Callback = function(Value) 
+       Config.NoCameraShake = Value
+       if Value then
+           -- Отключаем тряску через CameraShaker (если есть) или просто переопределяем
+       end
    end,
 })
 
--- Настройки (Выгрузка скрипта)
 SettingsTab:CreateButton({
-   Name = "Выгрузить скрипт (Остановить)",
+   Name = "Unload Script (Выгрузить скрипт)",
    Callback = function()
        Config.ScriptEnabled = false
-       -- Удаляем все Drawing объекты
-       for _, obj in pairs(workspace:GetDescendants()) do
-           if obj:IsA("Drawing") then pcall(function() obj:Remove() end) end
-       end
-       -- Убираем меню
        if Rayfield then Rayfield:Destroy() end
-       print("Скрипт выгружен.")
+       print("Script unloaded.")
    end,
 })
 -- [КОНЕЦ] МОДУЛЬ 1
@@ -534,3 +557,58 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 -- [КОНЕЦ] МОДУЛЬ 4
+-- ==========================================
+-- [НАЧАЛО] МОДУЛЬ 5: EFFECTS & RELOAD
+-- ==========================================
+-- Скрываем эффекты выстрелов (частицы, следы)
+workspace.DescendantAdded:Connect(function(obj)
+    if not Config.ScriptEnabled then return end
+    if Config.NoEffects then
+        if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") then
+            task.delay(0.1, function()
+                if obj and obj.Parent then
+                    obj.Enabled = false
+                end
+            end)
+        end
+    end
+end)
+
+-- Отображение перезарядки над танком (очень грубо, по таймеру)
+-- ВНИМАНИЕ: Мы не знаем реальную перезарядку, поэтому ставим 5 секунд после выстрела.
+local ReloadText = Drawing.new("Text")
+ReloadText.Size = 16
+ReloadText.Color = Color3.fromRGB(255, 100, 100)
+ReloadText.Outline = true
+ReloadText.Visible = false
+
+local lastShotTime = 0
+-- Ловим выстрел (свой или чужой)
+workspace.DescendantAdded:Connect(function(obj)
+    if obj.Name == "Tank_Projectile" then
+        lastShotTime = tick()
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if not Config.ScriptEnabled then return end
+    
+    -- Показываем перезарядку, если с последнего выстрела прошло меньше 5 секунд
+    if tick() - lastShotTime < 5 then
+        local myChar = LocalPlayer.Character
+        if myChar and myChar:FindFirstChild("HumanoidRootPart") then
+            local pos = myChar.HumanoidRootPart.Position + Vector3.new(0, 3, 0)
+            local screenPos, onScreen = Camera:WorldToViewportPoint(pos)
+            if onScreen then
+                ReloadText.Position = Vector2.new(screenPos.X, screenPos.Y - 30)
+                ReloadText.Text = "RELOADING: " .. string.format("%.1f", 5 - (tick() - lastShotTime)) .. "s"
+                ReloadText.Visible = true
+            else
+                ReloadText.Visible = false
+            end
+        end
+    else
+        ReloadText.Visible = false
+    end
+end)
+-- [КОНЕЦ] МОДУЛЬ 5
