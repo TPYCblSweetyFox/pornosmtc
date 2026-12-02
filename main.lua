@@ -35,6 +35,7 @@ local Config = {
     Color_Tank = Color3.fromRGB(255, 165, 0),
     Color_Sniper = Color3.fromRGB(255, 0, 0),
     Color_Ballistic = Color3.fromRGB(255, 255, 0)
+        ScriptEnabled = true, -- Флаг работы скрипта
 }
 -- [КОНЕЦ] МОДУЛЬ 0
 
@@ -42,9 +43,9 @@ local Config = {
 -- [НАЧАЛО] МОДУЛЬ 1: МЕНЮ RAYFIELD
 -- ==========================================
 local Window = Rayfield:CreateWindow({
-   Name = "MTC Cheat | Restored",
+   Name = "MTC Cheat | v2.0",
    LoadingTitle = "Загрузка...",
-   LoadingSubtitle = "by TPYCbl",
+   LoadingSubtitle = "by Bogdan",
    ConfigurationSaving = { Enabled = false },
    KeySystem = false
 })
@@ -53,7 +54,9 @@ local VisualsTab = Window:CreateTab("Visuals", nil)
 local PlayersTab = Window:CreateTab("Players", nil)
 local TanksTab = Window:CreateTab("Tanks", nil)
 local BallisticsTab = Window:CreateTab("Ballistics", nil)
+local SettingsTab = Window:CreateTab("Settings", nil)
 
+-- Визуал
 VisualsTab:CreateToggle({
    Name = "Убрать туман", CurrentValue = false,
    Callback = function(Value) 
@@ -64,6 +67,9 @@ VisualsTab:CreateToggle({
            for _, v in pairs(Lighting:GetChildren()) do
                if v:IsA("Atmosphere") then v.Density = 0; v.Haze = 0 end
            end
+       else
+           Lighting.FogEnd = 1000 -- Возвращаем как было (примерно)
+           Lighting.FogStart = 0
        end
    end,
 })
@@ -76,6 +82,14 @@ VisualsTab:CreateToggle({
 VisualsTab:CreateToggle({
    Name = "Игнорировать союзников", CurrentValue = false,
    Callback = function(Value) Config.IgnoreTeam = Value end,
+})
+
+-- Игроки
+PlayersTab:CreateSlider({
+   Name = "Дальность ESP (метры)",
+   Range = {50, 2000}, Increment = 50, Suffix = "m",
+   CurrentValue = 1000,
+   Callback = function(Value) Config.MaxDist = Value / 0.28 end, -- Переводим метры в студы (1 студ = 0.28 м)
 })
 
 PlayersTab:CreateToggle({
@@ -93,6 +107,7 @@ PlayersTab:CreateToggle({
    Callback = function(Value) Config.Player_Health = Value end,
 })
 
+-- Танки
 TanksTab:CreateToggle({
    Name = "Фуллбрайт (Glow)", CurrentValue = false,
    Callback = function(Value) Config.Tank_Glow = Value end,
@@ -104,26 +119,51 @@ TanksTab:CreateToggle({
 })
 
 TanksTab:CreateToggle({
-   Name = "Луч от ствола (Sniper Line)", CurrentValue = false,
+   Name = "Луч от ствола", CurrentValue = false,
    Callback = function(Value) Config.ESP_SniperLine = Value end,
 })
 
+-- Баллистика
 BallisticsTab:CreateToggle({
    Name = "Показ Баллистики", CurrentValue = false,
    Callback = function(Value) Config.Ballistics_Enabled = Value end,
 })
 
+BallisticsTab:CreateSlider({
+   Name = "Скорость снаряда (studs/s)",
+   Range = {100, 15000}, Increment = 10, Suffix = " studs/s",
+   CurrentValue = 3300,
+   Callback = function(Value) Config.CalibratedSpeed = Value end,
+})
+
 BallisticsTab:CreateButton({
-   Name = "Сделать калибровочный выстрел",
+   Name = "Калибровка (сделать выстрел)",
    Callback = function()
-       -- Включаем режим калибровки (ждем выстрел)
        Config.IsCalibrating = true
-       -- Текст на экране
-       Rayfield:Notify({
-           Title = "Калибровка",
-           Content = "Стреляй из пушки! Скрипт ловит скорость...",
-           Duration = 5,
-       })
+       Rayfield:Notify({ Title = "Калибровка", Content = "Стреляй из пушки!", Duration = 5 })
+   end,
+})
+
+BallisticsTab:CreateButton({
+   Name = "Отмена калибровки",
+   Callback = function()
+       Config.IsCalibrating = false
+       Rayfield:Notify({ Title = "Отмена", Content = "Калибровка отменена", Duration = 3 })
+   end,
+})
+
+-- Настройки (Выгрузка скрипта)
+SettingsTab:CreateButton({
+   Name = "Выгрузить скрипт (Остановить)",
+   Callback = function()
+       Config.ScriptEnabled = false
+       -- Удаляем все Drawing объекты
+       for _, obj in pairs(workspace:GetDescendants()) do
+           if obj:IsA("Drawing") then pcall(function() obj:Remove() end) end
+       end
+       -- Убираем меню
+       if Rayfield then Rayfield:Destroy() end
+       print("Скрипт выгружен.")
    end,
 })
 -- [КОНЕЦ] МОДУЛЬ 1
@@ -185,18 +225,9 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 2
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 3: ESP (ПОЛНЫЙ)
+-- [НАЧАЛО] МОДУЛЬ 3: ESP (ВИЗУАЛЫ)
 -- ==========================================
 local Drawings = {}
-
-local function IsVisible(targetPart)
-    local myChar = LocalPlayer.Character
-    if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return true end
-    local rayParams = RaycastParams.new()
-    rayParams.FilterDescendantsInstances = {myChar, targetPart.Parent}
-    rayParams.FilterType = Enum.RaycastFilterType.Exclude
-    return workspace:Raycast(Camera.CFrame.Position, targetPart.Position - Camera.CFrame.Position, rayParams) == nil
-end
 
 local function DestroyPlayerVisuals(player)
     if Drawings[player] then
@@ -214,6 +245,8 @@ local function CreateDraw(class, props)
 end
 
 RunService.RenderStepped:Connect(function()
+    if not Config.ScriptEnabled then return end -- Проверка выгрузки
+
     for _, player in pairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and player.Character then
             local char = player.Character
@@ -224,7 +257,7 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
-            -- Поиск танка
+            -- Поиск танка по деталям (Hull, Turret)
             local isTank = false
             local tankModel = nil
             for _, v in pairs(char:GetDescendants()) do
@@ -238,7 +271,6 @@ RunService.RenderStepped:Connect(function()
 
             local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso")
             if rootPart then
-                local visible = IsVisible(rootPart)
                 local dist = (Camera.CFrame.Position - rootPart.Position).Magnitude
                 local pos, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
                 
@@ -251,11 +283,11 @@ RunService.RenderStepped:Connect(function()
                     Drawings[player] = {
                         Box = CreateDraw("Square", {Thickness = 1.5, Filled = false, Visible = false}),
                         Glow = CreateDraw("Square", {Thickness = 1, Filled = true, Visible = false}),
+                        Outline = CreateDraw("Square", {Thickness = 2, Filled = false, Visible = false}), -- Обводка для танка
                         Name = CreateDraw("Text", {Size = 14, Center = true, Outline = true, Visible = false}),
                         HealthBg = CreateDraw("Square", {Thickness = 1, Color = Color3.fromRGB(0, 0, 0), Filled = true, Visible = false}),
                         HealthBar = CreateDraw("Square", {Thickness = 1, Filled = true, Visible = false}),
-                        Distance = CreateDraw("Text", {Size = 12, Center = true, Outline = true, Color = Color3.fromRGB(255, 255, 255), Visible = false}),
-                        SniperLine = CreateDraw("Line", {Thickness = 2, Visible = false})
+                        Distance = CreateDraw("Text", {Size = 12, Center = true, Outline = true, Color = Color3.fromRGB(255, 255, 255), Visible = false})
                     }
                 end
                 
@@ -264,20 +296,30 @@ RunService.RenderStepped:Connect(function()
                 if isTank then color = Config.Color_Tank 
                 elseif isTeammate then color = Config.Color_Team end
 
+                -- Размер квадрата (зависит от дистанции)
                 local baseHeight, baseWidth = 50, 30
                 if isTank then baseHeight, baseWidth = 80, 60 end
                 local scaleFactor = math.clamp(300 / dist, 0.5, 2.5) 
                 local boxHeight = baseHeight * scaleFactor
                 local boxWidth = baseWidth * scaleFactor
 
-                -- Фуллбрайт (Танки)
+                -- ФУЛЛБРАЙТ НА ТАНКИ (Пункт 5)
                 if isTank and Config.Tank_Glow then
                     d.Glow.Visible = true
                     d.Glow.Color = color
-                    d.Glow.Transparency = visible and 0.4 or 0.8
+                    d.Glow.Transparency = 0.3 -- Ярче, чтобы было видно
                     d.Glow.Size = Vector2.new(boxWidth, boxHeight)
                     d.Glow.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
-                else d.Glow.Visible = false end
+                    
+                    -- Добавляем яркую обводку для фуллбрайта
+                    d.Outline.Visible = true
+                    d.Outline.Color = color
+                    d.Outline.Size = Vector2.new(boxWidth + 2, boxHeight + 2)
+                    d.Outline.Position = Vector2.new(pos.X - boxWidth/2 - 1, pos.Y - boxHeight/2 - 1)
+                else 
+                    d.Glow.Visible = false 
+                    d.Outline.Visible = false
+                end
 
                 -- Боксы (Пехота)
                 if (not isTank and Config.Player_Box) then
@@ -297,7 +339,7 @@ RunService.RenderStepped:Connect(function()
                     d.Name.Position = Vector2.new(pos.X, pos.Y - boxHeight/2 - 18)
                 else d.Name.Visible = false end
 
-                -- Здоровье (HP)
+                -- Здоровье (Пехота)
                 local humanoid = char:FindFirstChild("Humanoid")
                 if not isTank and Config.Player_Health and humanoid and humanoid.MaxHealth > 0 then
                     d.HealthBg.Visible = true
@@ -316,27 +358,8 @@ RunService.RenderStepped:Connect(function()
 
                 -- Дистанция
                 d.Distance.Visible = true
-                d.Distance.Text = "[" .. math.floor(dist) .. "m]"
+                d.Distance.Text = "[" .. math.floor(dist * 0.28) .. "m]" -- Переводим в метры
                 d.Distance.Position = Vector2.new(pos.X, pos.Y + boxHeight/2 + 4)
-
-                -- Луч ствола
-                if Config.ESP_SniperLine and isTank then
-                    local barrel = rootPart
-                    if tankModel then barrel = tankModel:FindFirstChild("Turret1Base", true) or rootPart end
-                    local lookDir = barrel.CFrame.LookVector
-                    local pStart, _ = Camera:WorldToViewportPoint(barrel.Position)
-                    local pEnd, _ = Camera:WorldToViewportPoint(barrel.Position + (lookDir * 150))
-                    
-                    local myPos = LocalPlayer.Character and LocalPlayer.Character.HumanoidRootPart.Position or Camera.CFrame.Position
-                    local dirToMe = (myPos - barrel.Position).Unit
-                    
-                    if lookDir:Dot(dirToMe) > 0.8 then
-                        d.SniperLine.Visible = true
-                        d.SniperLine.From = Vector2.new(pStart.X, pStart.Y)
-                        d.SniperLine.To = Vector2.new(pEnd.X, pEnd.Y)
-                        d.SniperLine.Color = Config.Color_Sniper
-                    else d.SniperLine.Visible = false end
-                else d.SniperLine.Visible = false end
 
             else
                 DestroyPlayerVisuals(player)
@@ -347,11 +370,16 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (КРУЖОК + ВРЕМЯ)
 -- ==========================================
 local BallisticLines = {}
+local ImpactCircle = Drawing.new("Circle")
+ImpactCircle.Thickness = 2
+ImpactCircle.Color = Color3.fromRGB(255, 0, 0)
+ImpactCircle.Filled = false
+ImpactCircle.Visible = false
 
--- Ловим снаряд для калибровки
+-- Ловим снаряд для калибровки (только свой)
 workspace.DescendantAdded:Connect(function(obj)
     if obj.Name == "Tank_Projectile" and obj:IsA("BasePart") then
         task.spawn(function()
@@ -368,6 +396,13 @@ workspace.DescendantAdded:Connect(function(obj)
             end
             
             if not startPos then return end
+            -- ВАЖНО: Проверяем, что снаряд наш (летит из нашей пушки)
+            -- Берем позицию нашего танка и смотрим, не далеко ли снаряд
+            local myChar = LocalPlayer.Character
+            if not myChar then return end
+            local myPos = myChar.HumanoidRootPart.Position
+            if (startPos - myPos).Magnitude > 100 then return end -- Если снаряд далеко от нас, это чужой
+            
             local lastPos = startPos
             task.wait(0.1)
             
@@ -397,13 +432,14 @@ end)
 RunService.RenderStepped:Connect(function()
     for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
     BallisticLines = {}
+    ImpactCircle.Visible = false
 
     if not Config.Ballistics_Enabled then return end
 
     local myChar = LocalPlayer.Character
     if not myChar then return end
 
-    -- 1. Ищем ствол (Turret или Barrel) в радиусе 50 стадов от нас
+    -- Ищем ствол
     local barrel = nil
     local myPos = myChar.HumanoidRootPart.Position
     for _, v in pairs(workspace:GetDescendants()) do
@@ -415,15 +451,16 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- 2. Если нашли ствол - старт от него. Если нет - от камеры.
     local startPos = barrel and barrel.Position or Camera.CFrame.Position
-    local lookDir = Camera.CFrame.LookVector -- Направление ВСЕГДА от прицела (камеры)
-    
+    local lookDir = Camera.CFrame.LookVector 
     local speed = Config.CalibratedSpeed or 3300
+    
     local timeStep = 0.02
     local currentPos = startPos
     local currentVel = lookDir * speed
     local points = {}
+    local hitPos = nil
+    local flightTime = 0
 
     for i = 1, 300 do
         table.insert(points, currentPos)
@@ -436,12 +473,15 @@ RunService.RenderStepped:Connect(function()
         local rayResult = workspace:Raycast(currentPos, nextPos - currentPos, rayParams)
         
         if rayResult then
-            table.insert(points, rayResult.Position)
+            hitPos = rayResult.Position
+            flightTime = i * timeStep
+            table.insert(points, hitPos)
             break
         end
         currentPos = nextPos
     end
 
+    -- Рисуем линию
     for i = 1, #points - 1 do
         local p1, onScreen1 = Camera:WorldToViewportPoint(points[i])
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
@@ -454,6 +494,23 @@ RunService.RenderStepped:Connect(function()
             line.Thickness = 2
             line.Visible = true
             table.insert(BallisticLines, line)
+        end
+    end
+
+    -- Рисуем кружок на земле и время полета
+    if hitPos then
+        local hitScreen, onScreen = Camera:WorldToViewportPoint(hitPos)
+        if onScreen then
+            -- Кружок (приблизительный радиус 5 стадов)
+            local edgeScreen, _ = Camera:WorldToViewportPoint(hitPos + Vector3.new(5, 0, 0))
+            local radius = math.abs(hitScreen.X - edgeScreen.X)
+            
+            ImpactCircle.Position = Vector2.new(hitScreen.X, hitScreen.Y)
+            ImpactCircle.Radius = radius
+            ImpactCircle.Visible = true
+
+            -- Время полета (можно вывести в меню, но проще в консоль)
+            -- print("Время полета: " .. string.format("%.2f", flightTime) .. " сек")
         end
     end
 end)
