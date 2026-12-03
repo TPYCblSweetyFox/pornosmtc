@@ -172,22 +172,6 @@ BallisticsTab:CreateToggle({
    Callback = function(Value) Config.Ballistics_Enabled = Value end,
 })
 
-BallisticsTab:CreateSlider({
-   Name = "Shell Speed (м/с)",
-   Range = {100, 2000}, Increment = 10, Suffix = " m/s",
-   CurrentValue = 1180,
-   Callback = function(Value) Config.CalibratedSpeed = Value end,
-})
-
--- (Внутри МОДУЛЯ 1, во вкладке Ballistics, после слайдера скорости)
-BallisticsTab:CreateButton({
-   Name = "Calibrate (Калибровка выстрелом)",
-   Callback = function()
-       Config.IsCalibrating = true
-       Rayfield:Notify({ Title = "Calibration", Content = "Shoot your gun! (Стреляй!)", Duration = 5 })
-   end,
-})
-
 -- Fun
 FunTab:CreateToggle({
    Name = "Meme Sounds (Мемные звуки)", CurrentValue = false,
@@ -445,7 +429,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ЧТЕНИЕ ИЗ UI)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (UI SPEED + TIME)
 -- ==========================================
 local BallisticLines = {}
 local ImpactCircle = Drawing.new("Circle")
@@ -454,19 +438,22 @@ ImpactCircle.Color = Color3.fromRGB(255, 0, 0)
 ImpactCircle.Filled = false
 ImpactCircle.Visible = false
 
--- Функция для получения скорости из интерфейса
+-- Текст для времени полета
+local TimeText = Drawing.new("Text")
+TimeText.Size = 16
+TimeText.Color = Color3.fromRGB(255, 255, 255)
+TimeText.Outline = true
+TimeText.Visible = false
+
+-- Функция чтения скорости из интерфейса игры
 local function GetShellSpeed()
-    local speed = 828 -- Дефолтное значение (на случай, если не найдем UI)
+    local speed = 828 -- Дефолт
     local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
-    
     if playerGui then
-        -- Ищем элементы интерфейса наводчика (GunnerHud)
         local gunnerHud = playerGui:FindFirstChild("GunnerHud")
         if gunnerHud then
-            -- Ищем все тексты с "m/s" в интерфейсе
             for _, v in pairs(gunnerHud:GetDescendants()) do
                 if v:IsA("TextLabel") and string.find(v.Text, "m/s") then
-                    -- Вытаскиваем цифры из текста (например, из "828 m/s" достаем 828)
                     local num = tonumber(string.match(v.Text, "%d+"))
                     if num and num > 100 then
                         speed = num
@@ -483,13 +470,14 @@ RunService.RenderStepped:Connect(function()
     for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
     BallisticLines = {}
     ImpactCircle.Visible = false
+    TimeText.Visible = false
 
     if not Config.Ballistics_Enabled then return end
 
     local myChar = LocalPlayer.Character
     if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
 
-    -- Ищем свой танк
+    -- Ищем свой танк и ствол
     local myTank = nil
     local myPos = myChar.HumanoidRootPart.Position
     local spawned = workspace:FindFirstChild("SpawnedVehicles")
@@ -506,7 +494,6 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- Ищем ствол
     local barrel = nil
     if myTank then
         barrel = myTank:FindFirstChild("Barrel1Base", true) or myTank:FindFirstChild("Barrel", true) or myTank:FindFirstChild("Turret1Base", true)
@@ -515,7 +502,7 @@ RunService.RenderStepped:Connect(function()
     local startPos = barrel and barrel.Position or Camera.CFrame.Position
     local lookDir = Camera.CFrame.LookVector 
     
-    -- БЕРЕМ СКОРОСТЬ ИЗ ИГРЫ (в метрах) И ПЕРЕВОДИМ В СТУДЫ
+    -- Читаем скорость из UI и переводим в студы
     local speedMeters = GetShellSpeed()
     local speedStuds = speedMeters * 3.5714 
     
@@ -524,6 +511,7 @@ RunService.RenderStepped:Connect(function()
     local currentVel = lookDir * speedStuds
     local points = {}
     local hitPos = nil
+    local flightTime = 0
 
     for i = 1, 300 do
         table.insert(points, currentPos)
@@ -537,12 +525,14 @@ RunService.RenderStepped:Connect(function()
         
         if rayResult then
             hitPos = rayResult.Position
+            flightTime = i * timeStep -- ЗАПОМИНАЕМ ВРЕМЯ ПОЛЕТА
             table.insert(points, hitPos)
             break
         end
         currentPos = nextPos
     end
 
+    -- Рисуем линию
     for i = 1, #points - 1 do
         local p1, onScreen1 = Camera:WorldToViewportPoint(points[i])
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
@@ -558,6 +548,7 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
+    -- Рисуем кружок падения И время полета
     if hitPos then
         local hitScreen, onScreen = Camera:WorldToViewportPoint(hitPos)
         if onScreen then
@@ -565,6 +556,12 @@ RunService.RenderStepped:Connect(function()
             ImpactCircle.Position = Vector2.new(hitScreen.X, hitScreen.Y)
             ImpactCircle.Radius = math.abs(hitScreen.X - edgeScreen.X)
             ImpactCircle.Visible = true
+            
+            -- Выводим время полета прямо над кружком
+            TimeText.Position = Vector2.new(hitScreen.X, hitScreen.Y - 25)
+            TimeText.Text = string.format("%.2f сек", flightTime) 
+            TimeText.Color = Color3.fromRGB(255, 255, 0)
+            TimeText.Visible = true
         end
     end
 end)
