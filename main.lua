@@ -305,7 +305,7 @@ RunService.RenderStepped:Connect(function()
     for _, d in pairs(TankDrawings) do pcall(function() d:Remove() end) end
     TankDrawings = {}
 
-    -- 1. ОТРИСОВКА ТАНКОВ (ЧЕРЕЗ SPAWNED VEHICLES)
+    -- 1. ОТРИСОВКА ТАНКОВ
     if Config.Tank_Glow or Config.Tank_Name or Config.ModuleESP then
         local spawned = workspace:FindFirstChild("SpawnedVehicles")
         if spawned then
@@ -318,58 +318,74 @@ RunService.RenderStepped:Connect(function()
                         local dist = (Camera.CFrame.Position - mainPart.Position).Magnitude
                         
                         if onScreen and dist <= Config.MaxDist then
-                            -- ФУЛЛБРАЙТ ТАНКА
-                            if Config.Tank_Glow then
-                                local boxHeight, boxWidth = 100, 80 -- Размер под танк
-                                -- Динамический размер
-                                local scaleFactor = math.clamp(300 / dist, 0.5, 2.0) 
-                                boxHeight = boxHeight * scaleFactor
-                                boxWidth = boxWidth * scaleFactor
-
-                                local glow = CreateDraw("Square", {Thickness = 1, Filled = true, Visible = true})
-                                glow.Color = Config.Color_Tank
-                                glow.Transparency = 0.4
-                                glow.Size = Vector2.new(boxWidth, boxHeight)
-                                glow.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
-                                table.insert(TankDrawings, glow)
-                                
-                                local outline = CreateDraw("Square", {Thickness = 2, Filled = false, Visible = true})
-                                outline.Color = Config.Color_Tank
-                                outline.Size = Vector2.new(boxWidth + 2, boxHeight + 2)
-                                outline.Position = Vector2.new(pos.X - boxWidth/2 - 1, pos.Y - boxHeight/2 - 1)
-                                table.insert(TankDrawings, outline)
-                            end
                             
-                                                       -- ИМЯ И ДИСТАНЦИЯ ТАНКА
-                            if Config.Tank_Name then
-                                -- Имя модели
-                                local name = CreateDraw("Text", {Size = 16, Center = true, Outline = true, Visible = true})
-                                name.Text = tank.Name
-                                name.Color = Config.Color_Tank
-                                name.Position = Vector2.new(pos.X, pos.Y - 70)
-                                table.insert(TankDrawings, name)
-                                
-                                -- Дистанция в метрах
-                                local distText = CreateDraw("Text", {Size = 14, Center = true, Outline = true, Visible = true})
-                                distText.Text = "[" .. math.floor(dist * 0.28) .. "m]"
-                                distText.Color = Color3.fromRGB(255, 255, 255)
-                                distText.Position = Vector2.new(pos.X, pos.Y - 50)
-                                table.insert(TankDrawings, distText)
-                            end
-                            -- МОДУЛИ (БК)
-                            if Config.ModuleESP then
+                            -- 1. ЗАЛИВКА ТАНКА (Много маленьких квадратов на каждой детали)
+                            if Config.Tank_Glow then
                                 for _, v in pairs(tank:GetDescendants()) do
-                                    if v:IsA("BasePart") and (string.find(string.lower(v.Name), "ammo") or string.find(string.lower(v.Name), "engine")) then
-                                        local modPos, modOnScreen = Camera:WorldToViewportPoint(v.Position)
-                                        if modOnScreen then
-                                            local modBox = CreateDraw("Square", {Thickness = 2, Filled = false, Color = Color3.fromRGB(255, 50, 50), Visible = true})
-                                            modBox.Size = Vector2.new(20, 20)
-                                            modBox.Position = Vector2.new(modPos.X - 10, modPos.Y - 10)
-                                            table.insert(TankDrawings, modBox)
+                                    if v:IsA("BasePart") then
+                                        local partPos, partOnScreen = Camera:WorldToViewportPoint(v.Position)
+                                        if partOnScreen then
+                                            -- Вычисляем размер детали на экране
+                                            local size = v.Size
+                                            local screenSize = math.clamp(size.Magnitude * 120 / partPos.Z, 5, 150)
+                                            
+                                            local glow = CreateDraw("Square", {Thickness = 1, Filled = true, Visible = true})
+                                            glow.Color = Config.Color_Tank
+                                            glow.Transparency = 0.5
+                                            glow.Size = Vector2.new(screenSize, screenSize)
+                                            glow.Position = Vector2.new(partPos.X - screenSize/2, partPos.Y - screenSize/2)
+                                            table.insert(TankDrawings, glow)
                                         end
                                     end
                                 end
                             end
+                            
+                            -- 2. ИМЯ И ДИСТАНЦИЯ
+                            if Config.Tank_Name then
+                                local name = CreateDraw("Text", {Size = 16, Center = true, Outline = true, Visible = true})
+                                name.Text = tank.Name
+                                name.Color = Config.Color_Tank
+                                name.Position = Vector2.new(pos.X, pos.Y - 50)
+                                table.insert(TankDrawings, name)
+                                
+                                local distText = CreateDraw("Text", {Size = 14, Center = true, Outline = true, Visible = true})
+                                distText.Text = "[" .. math.floor(dist * 0.28) .. "m]"
+                                distText.Color = Color3.fromRGB(255, 255, 255)
+                                distText.Position = Vector2.new(pos.X, pos.Y - 35)
+                                table.insert(TankDrawings, distText)
+                            end
+
+                            -- 3. МОДУЛИ (ВСЕ БК И ДВИГАТЕЛЬ)
+                            if Config.ModuleESP then
+                                for _, v in pairs(tank:GetDescendants()) do
+                                    if v:IsA("BasePart") then
+                                        local pName = string.lower(v.Name)
+                                        
+                                        -- Если это БК (Ammo)
+                                        if string.find(pName, "ammo") then
+                                            local modPos, modOnScreen = Camera:WorldToViewportPoint(v.Position)
+                                            if modOnScreen then
+                                                local modBox = CreateDraw("Square", {Thickness = 2, Filled = false, Color = Color3.fromRGB(255, 0, 0), Visible = true})
+                                                modBox.Size = Vector2.new(15, 15)
+                                                modBox.Position = Vector2.new(modPos.X - 7.5, modPos.Y - 7.5)
+                                                table.insert(TankDrawings, modBox)
+                                            end
+                                        end
+                                        
+                                        -- Если это Двигатель (Engine)
+                                        if string.find(pName, "engine") or string.find(pName, "motor") then
+                                            local modPos, modOnScreen = Camera:WorldToViewportPoint(v.Position)
+                                            if modOnScreen then
+                                                local modBox = CreateDraw("Square", {Thickness = 2, Filled = false, Color = Color3.fromRGB(255, 255, 0), Visible = true})
+                                                modBox.Size = Vector2.new(15, 15)
+                                                modBox.Position = Vector2.new(modPos.X - 7.5, modPos.Y - 7.5)
+                                                table.insert(TankDrawings, modBox)
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                            
                         end
                     end
                 end
@@ -377,7 +393,7 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- 2. ОТРИСОВКА ПЕХОТЫ (ЧЕРЕЗ ИГРОКОВ)
+    -- 2. ОТРИСОВКА ПЕХОТЫ
     for _, player in pairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and player.Character then
             local char = player.Character
@@ -388,7 +404,6 @@ RunService.RenderStepped:Connect(function()
                 continue
             end
 
-            -- Проверяем, что это не танк
             local isTank = char:FindFirstChild("Hull") or char:FindFirstChild("Turret1Base", true) or char:FindFirstChild("VehicleSeat", true)
             
             if not isTank then
@@ -410,7 +425,6 @@ RunService.RenderStepped:Connect(function()
                         local color = isTeammate and Config.Color_Team or Config.Color_Enemy
                         local baseHeight, baseWidth = 50, 30
                         
-                        -- Динамический размер (чем ближе, тем больше)
                         local scaleFactor = math.clamp(300 / dist, 0.5, 2.5) 
                         local boxHeight = baseHeight * scaleFactor
                         local boxWidth = baseWidth * scaleFactor
@@ -441,7 +455,6 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 -- [КОНЕЦ] МОДУЛЬ 3
-
 -- ==========================================
 -- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА)
 -- ==========================================
@@ -460,18 +473,25 @@ RunService.RenderStepped:Connect(function()
     if not Config.Ballistics_Enabled then return end
 
     local myChar = LocalPlayer.Character
-    if not myChar then return end
+    if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
 
-    -- Ищем СВОЙ танк в SpawnedVehicles
+    -- Ищем танк, который ближе всего к нам (мы сидим в нем)
     local myTank = nil
+    local closestDist = 50 -- Ищем в радиусе 50 стадов
+    local myPos = myChar.HumanoidRootPart.Position
+    
     local spawned = workspace:FindFirstChild("SpawnedVehicles")
     if spawned then
         for _, tank in pairs(spawned:GetChildren()) do
-            -- Если в этом танке сидит наш игрок
-            local driverSeat = tank:FindFirstChild("Driver", true)
-            if driverSeat and driverSeat.Occupant and driverSeat.Occupant.Parent == myChar then
-                myTank = tank
-                break
+            if tank:IsA("Model") then
+                local mainPart = tank.PrimaryPart or tank:FindFirstChild("Hull", true)
+                if mainPart then
+                    local dist = (mainPart.Position - myPos).Magnitude
+                    if dist < closestDist then
+                        closestDist = dist
+                        myTank = tank
+                    end
+                end
             end
         end
     end
