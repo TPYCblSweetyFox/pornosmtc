@@ -262,7 +262,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 2
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 3: ESP (3D КАРКАС)
+-- [НАЧАЛО] МОДУЛЬ 3: ESP (БОКСЫ И БК)
 -- ==========================================
 local Drawings = {}
 local TankDrawings = {}
@@ -281,25 +281,13 @@ local function CreateDraw(class, props)
     return obj
 end
 
--- Рисуем линию между двумя 3D точками
-local function DrawLine3D(p1, p2, color)
-    local s1, on1 = Camera:WorldToViewportPoint(p1)
-    local s2, on2 = Camera:WorldToViewportPoint(p2)
-    if on1 or on2 then
-        local line = CreateDraw("Line", {Thickness = 1.5, Color = color, Visible = true})
-        line.From = Vector2.new(s1.X, s1.Y)
-        line.To = Vector2.new(s2.X, s2.Y)
-        table.insert(TankDrawings, line)
-    end
-end
-
 RunService.RenderStepped:Connect(function()
     if not Config.ScriptEnabled then return end
 
     for _, d in pairs(TankDrawings) do pcall(function() d:Remove() end) end
     TankDrawings = {}
 
-    -- ТАНКИ (3D КАРКАС)
+    -- ТАНКИ
     if Config.Tank_Glow or Config.Tank_Name or Config.ModuleESP then
         local spawned = workspace:FindFirstChild("SpawnedVehicles")
         if spawned then
@@ -313,28 +301,18 @@ RunService.RenderStepped:Connect(function()
                         
                         if onScreen and dist <= Config.MaxDist then
                             
-                            -- 3D КАРКАС (8 углов танка)
+                            -- БОКС (2D Квадрат как на пехоте, но больше)
                             if Config.Tank_Glow then
-                                local cf = mainPart.CFrame
-                                local size = mainPart.Size / 2
+                                local scaleFactor = math.clamp(300 / dist, 0.5, 2.5) 
+                                local boxHeight = 120 * scaleFactor -- Высота танка
+                                local boxWidth = 90 * scaleFactor   -- Ширина танка
                                 
-                                -- Вычисляем 8 углов корпуса
-                                local c = {
-                                    cf * Vector3.new(-size.X, -size.Y, -size.Z),
-                                    cf * Vector3.new(size.X, -size.Y, -size.Z),
-                                    cf * Vector3.new(size.X, -size.Y, size.Z),
-                                    cf * Vector3.new(-size.X, -size.Y, size.Z),
-                                    cf * Vector3.new(-size.X, size.Y, -size.Z),
-                                    cf * Vector3.new(size.X, size.Y, -size.Z),
-                                    cf * Vector3.new(size.X, size.Y, size.Z),
-                                    cf * Vector3.new(-size.X, size.Y, size.Z)
-                                }
-                                
-                                local col = Config.Color_Tank
-                                -- Рисуем 12 ребер куба
-                                DrawLine3D(c[1], c[2], col) DrawLine3D(c[2], c[3], col) DrawLine3D(c[3], c[4], col) DrawLine3D(c[4], c[1], col)
-                                DrawLine3D(c[5], c[6], col) DrawLine3D(c[6], c[7], col) DrawLine3D(c[7], c[8], col) DrawLine3D(c[8], c[5], col)
-                                DrawLine3D(c[1], c[5], col) DrawLine3D(c[2], c[6], col) DrawLine3D(c[3], c[7], col) DrawLine3D(c[4], c[8], col)
+                                -- Рисуем сам бокс
+                                local box = CreateDraw("Square", {Thickness = 2, Filled = false, Color = Config.Color_Tank, Visible = true})
+                                box.Size = Vector2.new(boxWidth, boxHeight)
+                                -- Центрируем так, чтобы низ был на земле, а верх чуть выше танка
+                                box.Position = Vector2.new(pos.X - boxWidth/2, pos.Y - boxHeight/2)
+                                table.insert(TankDrawings, box)
                             end
                             
                             -- ИМЯ И ДИСТАНЦИЯ
@@ -342,13 +320,13 @@ RunService.RenderStepped:Connect(function()
                                 local name = CreateDraw("Text", {Size = 16, Center = true, Outline = true, Visible = true})
                                 name.Text = tank.Name
                                 name.Color = Config.Color_Tank
-                                name.Position = Vector2.new(pos.X, pos.Y - 50)
+                                name.Position = Vector2.new(pos.X, pos.Y - 70)
                                 table.insert(TankDrawings, name)
                                 
                                 local distText = CreateDraw("Text", {Size = 14, Center = true, Outline = true, Visible = true})
                                 distText.Text = "[" .. math.floor(dist * 0.28) .. "m]"
                                 distText.Color = Color3.fromRGB(255, 255, 255)
-                                distText.Position = Vector2.new(pos.X, pos.Y - 35)
+                                distText.Position = Vector2.new(pos.X, pos.Y - 55)
                                 table.insert(TankDrawings, distText)
                             end
 
@@ -429,7 +407,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (UI SPEED + TIME)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА)
 -- ==========================================
 local BallisticLines = {}
 local ImpactCircle = Drawing.new("Circle")
@@ -438,16 +416,15 @@ ImpactCircle.Color = Color3.fromRGB(255, 0, 0)
 ImpactCircle.Filled = false
 ImpactCircle.Visible = false
 
--- Текст для времени полета
 local TimeText = Drawing.new("Text")
 TimeText.Size = 16
 TimeText.Color = Color3.fromRGB(255, 255, 255)
 TimeText.Outline = true
 TimeText.Visible = false
 
--- Функция чтения скорости из интерфейса игры
+-- Читаем скорость из UI игры
 local function GetShellSpeed()
-    local speed = 828 -- Дефолт
+    local speed = 828 
     local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
     if playerGui then
         local gunnerHud = playerGui:FindFirstChild("GunnerHud")
@@ -455,10 +432,7 @@ local function GetShellSpeed()
             for _, v in pairs(gunnerHud:GetDescendants()) do
                 if v:IsA("TextLabel") and string.find(v.Text, "m/s") then
                     local num = tonumber(string.match(v.Text, "%d+"))
-                    if num and num > 100 then
-                        speed = num
-                        break
-                    end
+                    if num and num > 100 then speed = num break end
                 end
             end
         end
@@ -477,32 +451,35 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
 
-    -- Ищем свой танк и ствол
+    -- Ищем СТРОГО СВОЙ ТАНК (в котором сидим)
     local myTank = nil
-    local myPos = myChar.HumanoidRootPart.Position
     local spawned = workspace:FindFirstChild("SpawnedVehicles")
     
     if spawned then
         for _, tank in pairs(spawned:GetChildren()) do
             if tank:IsA("Model") then
-                local mainPart = tank.PrimaryPart or tank:FindFirstChild("Hull", true)
-                if mainPart and (mainPart.Position - myPos).Magnitude < 50 then
-                    myTank = tank
-                    break
+                -- Ищем сиденье водителя (или наводчика), чтобы понять, что мы внутри
+                local seats = tank:GetDescendants()
+                for _, seat in pairs(seats) do
+                    if seat:IsA("VehicleSeat") and seat.Occupant and seat.Occupant.Parent == myChar then
+                        myTank = tank
+                        break
+                    end
                 end
+                if myTank then break end
             end
         end
     end
 
-    local barrel = nil
-    if myTank then
-        barrel = myTank:FindFirstChild("Barrel1Base", true) or myTank:FindFirstChild("Barrel", true) or myTank:FindFirstChild("Turret1Base", true)
-    end
+    if not myTank then return end
 
-    local startPos = barrel and barrel.Position or Camera.CFrame.Position
+    -- Берем ствол
+    local barrel = myTank:FindFirstChild("Barrel1Base", true) or myTank:FindFirstChild("Barrel", true) or myTank:FindFirstChild("Turret1Base", true)
+    if not barrel then return end
+
+    local startPos = barrel.Position
     local lookDir = Camera.CFrame.LookVector 
     
-    -- Читаем скорость из UI и переводим в студы
     local speedMeters = GetShellSpeed()
     local speedStuds = speedMeters * 3.5714 
     
@@ -525,30 +502,25 @@ RunService.RenderStepped:Connect(function()
         
         if rayResult then
             hitPos = rayResult.Position
-            flightTime = i * timeStep -- ЗАПОМИНАЕМ ВРЕМЯ ПОЛЕТА
+            flightTime = i * timeStep
             table.insert(points, hitPos)
             break
         end
         currentPos = nextPos
     end
 
-    -- Рисуем линию
     for i = 1, #points - 1 do
         local p1, onScreen1 = Camera:WorldToViewportPoint(points[i])
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
         
         if onScreen1 and onScreen2 then
-            local line = Drawing.new("Line")
+            local line = CreateDraw("Line", {Thickness = 2, Color = Config.Color_Ballistic, Visible = true})
             line.From = Vector2.new(p1.X, p1.Y)
             line.To = Vector2.new(p2.X, p2.Y)
-            line.Color = Config.Color_Ballistic
-            line.Thickness = 2
-            line.Visible = true
             table.insert(BallisticLines, line)
         end
     end
 
-    -- Рисуем кружок падения И время полета
     if hitPos then
         local hitScreen, onScreen = Camera:WorldToViewportPoint(hitPos)
         if onScreen then
@@ -557,7 +529,6 @@ RunService.RenderStepped:Connect(function()
             ImpactCircle.Radius = math.abs(hitScreen.X - edgeScreen.X)
             ImpactCircle.Visible = true
             
-            -- Выводим время полета прямо над кружком
             TimeText.Position = Vector2.new(hitScreen.X, hitScreen.Y - 25)
             TimeText.Text = string.format("%.2f сек", flightTime) 
             TimeText.Color = Color3.fromRGB(255, 255, 0)
