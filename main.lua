@@ -278,7 +278,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 2
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 3: ESP (ФИКС)
+-- [НАЧАЛО] МОДУЛЬ 3: ESP (3D КАРКАС)
 -- ==========================================
 local Drawings = {}
 local TankDrawings = {}
@@ -297,13 +297,25 @@ local function CreateDraw(class, props)
     return obj
 end
 
+-- Рисуем линию между двумя 3D точками
+local function DrawLine3D(p1, p2, color)
+    local s1, on1 = Camera:WorldToViewportPoint(p1)
+    local s2, on2 = Camera:WorldToViewportPoint(p2)
+    if on1 or on2 then
+        local line = CreateDraw("Line", {Thickness = 1.5, Color = color, Visible = true})
+        line.From = Vector2.new(s1.X, s1.Y)
+        line.To = Vector2.new(s2.X, s2.Y)
+        table.insert(TankDrawings, line)
+    end
+end
+
 RunService.RenderStepped:Connect(function()
     if not Config.ScriptEnabled then return end
 
     for _, d in pairs(TankDrawings) do pcall(function() d:Remove() end) end
     TankDrawings = {}
 
-    -- ТАНКИ
+    -- ТАНКИ (3D КАРКАС)
     if Config.Tank_Glow or Config.Tank_Name or Config.ModuleESP then
         local spawned = workspace:FindFirstChild("SpawnedVehicles")
         if spawned then
@@ -317,36 +329,28 @@ RunService.RenderStepped:Connect(function()
                         
                         if onScreen and dist <= Config.MaxDist then
                             
-                            -- ФУЛЛБРАЙТ (ОДИН БОЛЬШОЙ КВАДРАТ)
+                            -- 3D КАРКАС (8 углов танка)
                             if Config.Tank_Glow then
-                                local minX, maxX = math.huge, -math.huge
-                                local minY, maxY = math.huge, -math.huge
+                                local cf = mainPart.CFrame
+                                local size = mainPart.Size / 2
                                 
-                                for _, v in pairs(tank:GetDescendants()) do
-                                    if v:IsA("BasePart") then
-                                        local vPos, vOnScreen = Camera:WorldToViewportPoint(v.Position)
-                                        if vOnScreen then
-                                            if vPos.X < minX then minX = vPos.X end
-                                            if vPos.X > maxX then maxX = vPos.X end
-                                            if vPos.Y < minY then minY = vPos.Y end
-                                            if vPos.Y > maxY then maxY = vPos.Y end
-                                        end
-                                    end
-                                end
+                                -- Вычисляем 8 углов корпуса
+                                local c = {
+                                    cf * Vector3.new(-size.X, -size.Y, -size.Z),
+                                    cf * Vector3.new(size.X, -size.Y, -size.Z),
+                                    cf * Vector3.new(size.X, -size.Y, size.Z),
+                                    cf * Vector3.new(-size.X, -size.Y, size.Z),
+                                    cf * Vector3.new(-size.X, size.Y, -size.Z),
+                                    cf * Vector3.new(size.X, size.Y, -size.Z),
+                                    cf * Vector3.new(size.X, size.Y, size.Z),
+                                    cf * Vector3.new(-size.X, size.Y, size.Z)
+                                }
                                 
-                                if minX ~= math.huge then
-                                    local boxWidth = (maxX - minX) + 15
-                                    local boxHeight = (maxY - minY) + 15
-                                    local centerX = minX + boxWidth / 2
-                                    local centerY = minY + boxHeight / 2
-                                    
-                                    local glow = CreateDraw("Square", {Thickness = 1, Filled = true, Visible = true})
-                                    glow.Color = Config.Color_Tank
-                                    glow.Transparency = 0.4
-                                    glow.Size = Vector2.new(boxWidth, boxHeight)
-                                    glow.Position = Vector2.new(centerX - boxWidth/2, centerY - boxHeight/2)
-                                    table.insert(TankDrawings, glow)
-                                end
+                                local col = Config.Color_Tank
+                                -- Рисуем 12 ребер куба
+                                DrawLine3D(c[1], c[2], col) DrawLine3D(c[2], c[3], col) DrawLine3D(c[3], c[4], col) DrawLine3D(c[4], c[1], col)
+                                DrawLine3D(c[5], c[6], col) DrawLine3D(c[6], c[7], col) DrawLine3D(c[7], c[8], col) DrawLine3D(c[8], c[5], col)
+                                DrawLine3D(c[1], c[5], col) DrawLine3D(c[2], c[6], col) DrawLine3D(c[3], c[7], col) DrawLine3D(c[4], c[8], col)
                             end
                             
                             -- ИМЯ И ДИСТАНЦИЯ
@@ -367,17 +371,13 @@ RunService.RenderStepped:Connect(function()
                             -- МОДУЛИ (БК)
                             if Config.ModuleESP then
                                 for _, v in pairs(tank:GetDescendants()) do
-                                    if v:IsA("BasePart") then
-                                        local pName = string.lower(v.Name)
-                                        -- ТОЛЬКО ТОЧНОЕ СОВПАДЕНИЕ ИЛИ АММО
-                                        if string.find(pName, "ammo") and not string.find(pName, "track") then
-                                            local modPos, modOnScreen = Camera:WorldToViewportPoint(v.Position)
-                                            if modOnScreen then
-                                                local modBox = CreateDraw("Square", {Thickness = 2, Filled = false, Color = Color3.fromRGB(255, 0, 0), Visible = true})
-                                                modBox.Size = Vector2.new(15, 15)
-                                                modBox.Position = Vector2.new(modPos.X - 7.5, modPos.Y - 7.5)
-                                                table.insert(TankDrawings, modBox)
-                                            end
+                                    if v:IsA("BasePart") and string.find(string.lower(v.Name), "ammo") and not string.find(string.lower(v.Name), "track") then
+                                        local modPos, modOnScreen = Camera:WorldToViewportPoint(v.Position)
+                                        if modOnScreen then
+                                            local modBox = CreateDraw("Square", {Thickness = 2, Filled = false, Color = Color3.fromRGB(255, 0, 0), Visible = true})
+                                            modBox.Size = Vector2.new(15, 15)
+                                            modBox.Position = Vector2.new(modPos.X - 7.5, modPos.Y - 7.5)
+                                            table.insert(TankDrawings, modBox)
                                         end
                                     end
                                 end
@@ -394,10 +394,7 @@ RunService.RenderStepped:Connect(function()
         if player ~= LocalPlayer and player.Character then
             local char = player.Character
             local isTeammate = (player.Team == LocalPlayer.Team)
-            if Config.IgnoreTeam and isTeammate then
-                DestroyPlayerVisuals(player)
-                continue
-            end
+            if Config.IgnoreTeam and isTeammate then DestroyPlayerVisuals(player); continue end
             local isTank = char:FindFirstChild("Hull") or char:FindFirstChild("Turret1Base", true) or char:FindFirstChild("VehicleSeat", true)
             
             if not isTank then
@@ -448,7 +445,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА + КАЛИБРОВКА)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА)
 -- ==========================================
 local BallisticLines = {}
 local ImpactCircle = Drawing.new("Circle")
@@ -457,7 +454,10 @@ ImpactCircle.Color = Color3.fromRGB(255, 0, 0)
 ImpactCircle.Filled = false
 ImpactCircle.Visible = false
 
--- ЛОВИМ ВЫСТРЕЛ ДЛЯ КАЛИБРОВКИ
+local CalibratedSpeedStuds = 4200 -- Если не калибровали
+local IsCalibrating = false
+
+-- Калибровка (ловит скорость)
 workspace.DescendantAdded:Connect(function(obj)
     if obj.Name == "Tank_Projectile" and obj:IsA("BasePart") then
         task.spawn(function()
@@ -466,31 +466,22 @@ workspace.DescendantAdded:Connect(function(obj)
                 task.wait(0.01)
                 if obj and obj.Parent then
                     local pos = obj.Position
-                    if math.abs(pos.X) < 100000 and math.abs(pos.Z) < 100000 then
-                        startPos = pos
-                        break
-                    end
+                    if math.abs(pos.X) < 100000 and math.abs(pos.Z) < 100000 then startPos = pos; break end
                 end
             end
             if not startPos then return end
-            
-            local myChar = LocalPlayer.Character
-            if myChar and myChar:FindFirstChild("HumanoidRootPart") then
-                local myPos = myChar.HumanoidRootPart.Position
-                if (startPos - myPos).Magnitude < 100 then
-                    local lastPos = startPos
-                    task.wait(0.1)
-                    if obj and obj.Parent then
-                        local newPos = obj.Position
-                        local realSpeedStuds = (newPos - lastPos).Magnitude / 0.1
-                        local realSpeedMeters = realSpeedStuds * 0.28
-                        
-                        if realSpeedMeters > 50 and realSpeedMeters < 2000 then
-                            Config.CalibratedSpeed = realSpeedMeters
-                            print("=== КАЛИБРОВКА: " .. math.floor(realSpeedMeters) .. " м/с ===")
-                            if Config.IsCalibrating then
-                                Config.IsCalibrating = false
-                                Rayfield:Notify({ Title = "Calibration Done", Content = "Speed: " .. math.floor(realSpeedMeters) .. " m/s", Duration = 4 })
+            local lastPos = startPos
+            task.wait(0.1)
+            if obj and obj.Parent then
+                local realSpeed = (obj.Position - lastPos).Magnitude / 0.1
+                if realSpeed > 50 and realSpeed < 15000 then
+                    local myChar = LocalPlayer.Character
+                    if myChar and myChar:FindFirstChild("HumanoidRootPart") then
+                        if (startPos - myChar.HumanoidRootPart.Position).Magnitude < 100 then
+                            CalibratedSpeedStuds = realSpeed
+                            if IsCalibrating then
+                                IsCalibrating = false
+                                print("Калибровка успешна: " .. math.floor(realSpeed) .. " studs/s")
                             end
                         end
                     end
@@ -500,7 +491,6 @@ workspace.DescendantAdded:Connect(function(obj)
     end
 end)
 
--- ОТРИСОВКА
 RunService.RenderStepped:Connect(function()
     for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
     BallisticLines = {}
@@ -511,9 +501,11 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
 
-    -- Ищем свой танк
+    -- Ищем ствол твоего танка
     local myTank = nil
+    local barrel = nil
     local myPos = myChar.HumanoidRootPart.Position
+    
     local spawned = workspace:FindFirstChild("SpawnedVehicles")
     if spawned then
         for _, tank in pairs(spawned:GetChildren()) do
@@ -527,16 +519,14 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    local barrel = nil
+    -- Ищем именно СТВОЛ (Barrel/Gun), а не просто башню
     if myTank then
-        barrel = myTank:FindFirstChild("Turret1Base", true) or myTank:FindFirstChild("Hull", true)
+        barrel = myTank:FindFirstChild("Barrel", true) or myTank:FindFirstChild("Gun", true) or myTank:FindFirstChild("Barrel1Base", true) or myTank:FindFirstChild("Turret1Base", true)
     end
 
-    -- Если нашли ствол - рисуем от ствола в направлении ствола. Если нет - от камеры в направлении камеры.
     local startPos = barrel and barrel.Position or Camera.CFrame.Position
-    local lookDir = barrel and barrel.CFrame.LookVector or Camera.CFrame.LookVector 
-    
-    local speedStuds = (Config.CalibratedSpeed or 1180) * 3.5714 
+    local lookDir = Camera.CFrame.LookVector -- Направление всегда от прицела
+    local speedStuds = CalibratedSpeedStuds
     
     local timeStep = 0.02
     local currentPos = startPos
@@ -567,12 +557,9 @@ RunService.RenderStepped:Connect(function()
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
         
         if onScreen1 and onScreen2 then
-            local line = Drawing.new("Line")
+            local line = CreateDraw("Line", {Thickness = 2, Color = Config.Color_Ballistic, Visible = true})
             line.From = Vector2.new(p1.X, p1.Y)
             line.To = Vector2.new(p2.X, p2.Y)
-            line.Color = Config.Color_Ballistic
-            line.Thickness = 2
-            line.Visible = true
             table.insert(BallisticLines, line)
         end
     end
