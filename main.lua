@@ -523,7 +523,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (М/С)
 -- ==========================================
 local BallisticLines = {}
 local ImpactCircle = Drawing.new("Circle")
@@ -532,45 +532,6 @@ ImpactCircle.Color = Color3.fromRGB(255, 0, 0)
 ImpactCircle.Filled = false
 ImpactCircle.Visible = false
 
--- Ловим снаряд (Авто-калибровка + Трекер КД)
-workspace.DescendantAdded:Connect(function(obj)
-    if obj.Name == "Tank_Projectile" and obj:IsA("BasePart") then
-        task.spawn(function()
-            local startPos = nil
-            for i = 1, 20 do
-                task.wait(0.01)
-                if obj and obj.Parent then
-                    local pos = obj.Position
-                    if math.abs(pos.X) < 100000 and math.abs(pos.Z) < 100000 then
-                        startPos = pos
-                        break
-                    end
-                end
-            end
-            
-            if not startPos then return end
-            
-            -- 1. АВТО-КАЛИБРОВКА (если снаряд наш)
-            local myChar = LocalPlayer.Character
-            if myChar and myChar:FindFirstChild("HumanoidRootPart") then
-                local myPos = myChar.HumanoidRootPart.Position
-                if (startPos - myPos).Magnitude < 100 then
-                    local lastPos = startPos
-                    task.wait(0.1)
-                    if obj and obj.Parent then
-                        local newPos = obj.Position
-                        local realSpeed = (newPos - lastPos).Magnitude / 0.1
-                        if realSpeed > 50 and realSpeed < 15000 then
-                            Config.CalibratedSpeed = realSpeed
-                        end
-                    end
-                end
-            end
-        end)
-    end
-end)
-
--- Отрисовка баллистики
 RunService.RenderStepped:Connect(function()
     for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
     BallisticLines = {}
@@ -581,6 +542,7 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar then return end
 
+    -- Ищем ствол
     local barrel = nil
     local myPos = myChar.HumanoidRootPart.Position
     for _, v in pairs(workspace:GetDescendants()) do
@@ -594,11 +556,14 @@ RunService.RenderStepped:Connect(function()
 
     local startPos = barrel and barrel.Position or Camera.CFrame.Position
     local lookDir = Camera.CFrame.LookVector 
-    local speed = Config.CalibratedSpeed or 3300
+    
+    -- БЕРЕМ СКОРОСТЬ ИЗ КОНФИГА (В МЕТРАХ) И ПЕРЕВОДИМ В СТУДЫ
+    local speedMeters = Config.CalibratedSpeed or 1180
+    local speedStuds = speedMeters * 3.5714 -- Коэффициент перевода
     
     local timeStep = 0.02
     local currentPos = startPos
-    local currentVel = lookDir * speed
+    local currentVel = lookDir * speedStuds
     local points = {}
     local hitPos = nil
 
