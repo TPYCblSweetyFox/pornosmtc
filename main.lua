@@ -445,7 +445,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ЧТЕНИЕ ИЗ UI)
 -- ==========================================
 local BallisticLines = {}
 local ImpactCircle = Drawing.new("Circle")
@@ -454,42 +454,30 @@ ImpactCircle.Color = Color3.fromRGB(255, 0, 0)
 ImpactCircle.Filled = false
 ImpactCircle.Visible = false
 
-local CalibratedSpeedStuds = 4200 -- Если не калибровали
-local IsCalibrating = false
-
--- Калибровка (ловит скорость)
-workspace.DescendantAdded:Connect(function(obj)
-    if obj.Name == "Tank_Projectile" and obj:IsA("BasePart") then
-        task.spawn(function()
-            local startPos = nil
-            for i = 1, 20 do
-                task.wait(0.01)
-                if obj and obj.Parent then
-                    local pos = obj.Position
-                    if math.abs(pos.X) < 100000 and math.abs(pos.Z) < 100000 then startPos = pos; break end
-                end
-            end
-            if not startPos then return end
-            local lastPos = startPos
-            task.wait(0.1)
-            if obj and obj.Parent then
-                local realSpeed = (obj.Position - lastPos).Magnitude / 0.1
-                if realSpeed > 50 and realSpeed < 15000 then
-                    local myChar = LocalPlayer.Character
-                    if myChar and myChar:FindFirstChild("HumanoidRootPart") then
-                        if (startPos - myChar.HumanoidRootPart.Position).Magnitude < 100 then
-                            CalibratedSpeedStuds = realSpeed
-                            if IsCalibrating then
-                                IsCalibrating = false
-                                print("Калибровка успешна: " .. math.floor(realSpeed) .. " studs/s")
-                            end
-                        end
+-- Функция для получения скорости из интерфейса
+local function GetShellSpeed()
+    local speed = 828 -- Дефолтное значение (на случай, если не найдем UI)
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    
+    if playerGui then
+        -- Ищем элементы интерфейса наводчика (GunnerHud)
+        local gunnerHud = playerGui:FindFirstChild("GunnerHud")
+        if gunnerHud then
+            -- Ищем все тексты с "m/s" в интерфейсе
+            for _, v in pairs(gunnerHud:GetDescendants()) do
+                if v:IsA("TextLabel") and string.find(v.Text, "m/s") then
+                    -- Вытаскиваем цифры из текста (например, из "828 m/s" достаем 828)
+                    local num = tonumber(string.match(v.Text, "%d+"))
+                    if num and num > 100 then
+                        speed = num
+                        break
                     end
                 end
             end
-        end)
+        end
     end
-end)
+    return speed
+end
 
 RunService.RenderStepped:Connect(function()
     for _, line in ipairs(BallisticLines) do pcall(function() line:Remove() end) end
@@ -501,12 +489,11 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
 
-    -- Ищем ствол твоего танка
+    -- Ищем свой танк
     local myTank = nil
-    local barrel = nil
     local myPos = myChar.HumanoidRootPart.Position
-    
     local spawned = workspace:FindFirstChild("SpawnedVehicles")
+    
     if spawned then
         for _, tank in pairs(spawned:GetChildren()) do
             if tank:IsA("Model") then
@@ -519,14 +506,18 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- Ищем именно СТВОЛ (Barrel/Gun), а не просто башню
+    -- Ищем ствол
+    local barrel = nil
     if myTank then
-        barrel = myTank:FindFirstChild("Barrel", true) or myTank:FindFirstChild("Gun", true) or myTank:FindFirstChild("Barrel1Base", true) or myTank:FindFirstChild("Turret1Base", true)
+        barrel = myTank:FindFirstChild("Barrel1Base", true) or myTank:FindFirstChild("Barrel", true) or myTank:FindFirstChild("Turret1Base", true)
     end
 
     local startPos = barrel and barrel.Position or Camera.CFrame.Position
-    local lookDir = Camera.CFrame.LookVector -- Направление всегда от прицела
-    local speedStuds = CalibratedSpeedStuds
+    local lookDir = Camera.CFrame.LookVector 
+    
+    -- БЕРЕМ СКОРОСТЬ ИЗ ИГРЫ (в метрах) И ПЕРЕВОДИМ В СТУДЫ
+    local speedMeters = GetShellSpeed()
+    local speedStuds = speedMeters * 3.5714 
     
     local timeStep = 0.02
     local currentPos = startPos
@@ -557,9 +548,12 @@ RunService.RenderStepped:Connect(function()
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
         
         if onScreen1 and onScreen2 then
-            local line = CreateDraw("Line", {Thickness = 2, Color = Config.Color_Ballistic, Visible = true})
+            local line = Drawing.new("Line")
             line.From = Vector2.new(p1.X, p1.Y)
             line.To = Vector2.new(p2.X, p2.Y)
+            line.Color = Config.Color_Ballistic
+            line.Thickness = 2
+            line.Visible = true
             table.insert(BallisticLines, line)
         end
     end
