@@ -340,15 +340,22 @@ RunService.RenderStepped:Connect(function()
                                 table.insert(TankDrawings, outline)
                             end
                             
-                            -- ИМЯ ТАНКА
+                                                       -- ИМЯ И ДИСТАНЦИЯ ТАНКА
                             if Config.Tank_Name then
+                                -- Имя модели
                                 local name = CreateDraw("Text", {Size = 16, Center = true, Outline = true, Visible = true})
                                 name.Text = tank.Name
                                 name.Color = Config.Color_Tank
-                                name.Position = Vector2.new(pos.X, pos.Y - 60)
+                                name.Position = Vector2.new(pos.X, pos.Y - 70)
                                 table.insert(TankDrawings, name)
+                                
+                                -- Дистанция в метрах
+                                local distText = CreateDraw("Text", {Size = 14, Center = true, Outline = true, Visible = true})
+                                distText.Text = "[" .. math.floor(dist * 0.28) .. "m]"
+                                distText.Color = Color3.fromRGB(255, 255, 255)
+                                distText.Position = Vector2.new(pos.X, pos.Y - 50)
+                                table.insert(TankDrawings, distText)
                             end
-
                             -- МОДУЛИ (БК)
                             if Config.ModuleESP then
                                 for _, v in pairs(tank:GetDescendants()) do
@@ -436,7 +443,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (М/С)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА)
 -- ==========================================
 local BallisticLines = {}
 local ImpactCircle = Drawing.new("Circle")
@@ -455,10 +462,30 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar then return end
 
-    local startPos = Camera.CFrame.Position -- Для надежности рисуем от камеры
-    local lookDir = Camera.CFrame.LookVector 
+    -- Ищем СВОЙ танк в SpawnedVehicles
+    local myTank = nil
+    local spawned = workspace:FindFirstChild("SpawnedVehicles")
+    if spawned then
+        for _, tank in pairs(spawned:GetChildren()) do
+            -- Если в этом танке сидит наш игрок
+            local driverSeat = tank:FindFirstChild("Driver", true)
+            if driverSeat and driverSeat.Occupant and driverSeat.Occupant.Parent == myChar then
+                myTank = tank
+                break
+            end
+        end
+    end
+
+    -- Берем ствол от своего танка, иначе от камеры
+    local barrel = nil
+    if myTank then
+        barrel = myTank:FindFirstChild("Turret1Base", true) or myTank:FindFirstChild("Hull", true)
+    end
+
+    local startPos = barrel and barrel.Position or Camera.CFrame.Position
+    local lookDir = Camera.CFrame.LookVector -- Всегда стреляем туда, куда смотрит прицел
     
-    -- ПЕРЕВОДИМ МЕТРЫ В СТУДЫ
+    -- Переводим м/с в студы
     local speedStuds = (Config.CalibratedSpeed or 1180) * 3.5714 
     
     local timeStep = 0.02
@@ -473,7 +500,7 @@ RunService.RenderStepped:Connect(function()
         local nextPos = currentPos + (currentVel * timeStep)
         
         local rayParams = RaycastParams.new()
-        rayParams.FilterDescendantsInstances = {myChar}
+        rayParams.FilterDescendantsInstances = {myChar, myTank}
         rayParams.FilterType = Enum.RaycastFilterType.Exclude
         local rayResult = workspace:Raycast(currentPos, nextPos - currentPos, rayParams)
         
