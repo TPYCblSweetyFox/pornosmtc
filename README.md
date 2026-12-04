@@ -1,8 +1,7 @@
 # 🚀 MTC Cheat | Premium Edition
 
 **MTC Cheat** — это приватный, полностью клиентский чит для Roblox-игры **Multi Crew Tank Combat (MTC)**. 
-Проект написан на `Lua` с использованием `Rayfield UI` и `Drawing API`. Мы не используем `Highlight` и опасные вызовы, поэтому античит MTC не видит нас.
-
+Проект написан на `Lua` с использованием `Rayfield UI` и `Drawing API`.
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Working-brightgreen" alt="Status">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Android-blue" alt="Platform">
@@ -31,8 +30,7 @@
 - **Tank Glow (Фуллбрайт)** — полупрозрачная заливка танка сквозь стены. Безопасно для античита.
 - **Tank Name** — отображение ников с реальным названием модели (например, `[M1 Abrams]`).
 - **Lead Indicator (Упреждение)** — зеленый кружок, показывающий точку, куда нужно стрелять по движущемуся танку (как в War Thunder).
-- **Reload Tracker (Таймер КД)** — над вражеским танком появляется таймер `[DANGER]`. Когда он стреляет, загорается таймер перезарядки (от зеленого к красному).
-
+- 
 ### 🎯 Ballistics (Баллистика)
 - **Show Ballistics** — рисует траекторию полета снаряда (парабола).
 - **Calibration** — скрипт автоматически замеряет скорость твоего снаряда при выстреле. Баллистика становится идеально точной.
