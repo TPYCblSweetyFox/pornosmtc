@@ -407,7 +407,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ ДУЛА)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ ДУЛА В ПРИЦЕЛ)
 -- ==========================================
 local BallisticLines = {}
 local ImpactCircle = Drawing.new("Circle")
@@ -454,7 +454,7 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
 
-    -- Ищем ближайший танк (свой)
+    -- Ищем свой танк
     local myPos = myChar.HumanoidRootPart.Position
     local spawned = workspace:FindFirstChild("SpawnedVehicles")
     local myTank = nil
@@ -477,7 +477,7 @@ RunService.RenderStepped:Connect(function()
 
     if not myTank then return end
 
-    -- ИЩЕМ ДУЛО С ПРОВЕРКОЙ НА BasePart (чтобы не взять IntValue)
+    -- Ищем ствол (Muzzle)
     local muzzle = nil
     for _, v in pairs(myTank:GetDescendants()) do
         if v:IsA("BasePart") and v.Name == "Muzzle" then
@@ -486,21 +486,11 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    local barrel = nil
-    for _, v in pairs(myTank:GetDescendants()) do
-        if v:IsA("BasePart") and v.Name == "Turret1Barrel" then
-            barrel = v
-            break
-        end
-    end
+    if not muzzle then return end -- Если дула нет, не рисуем
 
-    -- Приоритет: дуло (Muzzle), затем ствол (Barrel), затем башня
-    local startPart = muzzle or barrel or myTank:FindFirstChild("Turret1Base", true)
-    if not startPart or not startPart:IsA("BasePart") then return end
-
-    local startPos = startPart.Position
-    -- Берем направление от ствола (если есть) или от башни
-    local lookDir = startPart.CFrame.LookVector 
+    local startPos = muzzle.Position
+    -- ВАЖНО: Берем направление от КАМЕРЫ, а не от 3D-модели ствола
+    local lookDir = Camera.CFrame.LookVector 
     
     local speedMeters = GetShellSpeed()
     local speedStuds = speedMeters * 3.5714 
@@ -518,6 +508,7 @@ RunService.RenderStepped:Connect(function()
         local nextPos = currentPos + (currentVel * timeStep)
         
         local rayParams = RaycastParams.new()
+        -- Игнорируем СВОЙ танк и персонажа, чтобы не застрять в дуле
         rayParams.FilterDescendantsInstances = {myChar, myTank}
         rayParams.FilterType = Enum.RaycastFilterType.Exclude
         local rayResult = workspace:Raycast(currentPos, nextPos - currentPos, rayParams)
