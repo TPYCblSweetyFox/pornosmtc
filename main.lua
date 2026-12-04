@@ -477,18 +477,30 @@ RunService.RenderStepped:Connect(function()
 
     if not myTank then return end
 
-    -- ИЩЕМ ДУЛО (Muzzle) или СТВОЛ (Barrel)
-    local muzzle = myTank:FindFirstChild("Muzzle", true) 
-    local barrel = myTank:FindFirstChild("Turret1Barrel", true) or myTank:FindFirstChild("Barrel1Base", true)
-    
-    -- Старт от дула, если нет - от ствола, если нет - от башни
+    -- ИЩЕМ ДУЛО С ПРОВЕРКОЙ НА BasePart (чтобы не взять IntValue)
+    local muzzle = nil
+    for _, v in pairs(myTank:GetDescendants()) do
+        if v:IsA("BasePart") and v.Name == "Muzzle" then
+            muzzle = v
+            break
+        end
+    end
+
+    local barrel = nil
+    for _, v in pairs(myTank:GetDescendants()) do
+        if v:IsA("BasePart") and v.Name == "Turret1Barrel" then
+            barrel = v
+            break
+        end
+    end
+
+    -- Приоритет: дуло (Muzzle), затем ствол (Barrel), затем башня
     local startPart = muzzle or barrel or myTank:FindFirstChild("Turret1Base", true)
-    if not startPart then return end
+    if not startPart or not startPart:IsA("BasePart") then return end
 
     local startPos = startPart.Position
-    -- Направление берем от башни (чтобы линия всегда шла туда, куда смотрит пушка)
-    local turret = myTank:FindFirstChild("Turret1Base", true) or startPart
-    local lookDir = turret.CFrame.LookVector 
+    -- Берем направление от ствола (если есть) или от башни
+    local lookDir = startPart.CFrame.LookVector 
     
     local speedMeters = GetShellSpeed()
     local speedStuds = speedMeters * 3.5714 
