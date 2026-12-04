@@ -477,20 +477,32 @@ RunService.RenderStepped:Connect(function()
 
     if not myTank then return end
 
-    -- Ищем ствол (Muzzle)
-    local muzzle = nil
+    -- Ищем дуло (Muzzle) или ствол (Turret1Barrel)
+    local startPart = nil
     for _, v in pairs(myTank:GetDescendants()) do
-        if v:IsA("BasePart") and v.Name == "Muzzle" then
-            muzzle = v
+        if v:IsA("BasePart") and (v.Name == "Muzzle" or v.Name == "Turret1Barrel") then
+            startPart = v
             break
         end
     end
+    if not startPart then return end
 
-    if not muzzle then return end -- Если дула нет, не рисуем
+    local startPos = startPart.Position
+    
+    -- Ищем, куда смотрит камера (наводим рейкаст из центра экрана)
+    local camRay = Ray.new(Camera.CFrame.Position, Camera.CFrame.LookVector * 2000)
+    local rayParams = RaycastParams.new()
+    rayParams.FilterDescendantsInstances = {myChar, myTank}
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    local hit, targetPos = workspace:FindPartOnRay(camRay, myChar, false, true)
+    
+    -- Если камера никуда не попала, целимся просто вперед
+    if not targetPos then
+        targetPos = Camera.CFrame.Position + Camera.CFrame.LookVector * 2000
+    end
 
-    local startPos = muzzle.Position
-    -- ВАЖНО: Берем направление от КАМЕРЫ, а не от 3D-модели ствола
-    local lookDir = Camera.CFrame.LookVector 
+    -- НАПРАВЛЕНИЕ: от дула ПРЯМО В ТОЧКУ ПРИЦЕЛА
+    local lookDir = (targetPos - startPos).Unit
     
     local speedMeters = GetShellSpeed()
     local speedStuds = speedMeters * 3.5714 
@@ -507,11 +519,10 @@ RunService.RenderStepped:Connect(function()
         currentVel = currentVel + Vector3.new(0, -196.2 * timeStep, 0)
         local nextPos = currentPos + (currentVel * timeStep)
         
-        local rayParams = RaycastParams.new()
-        -- Игнорируем СВОЙ танк и персонажа, чтобы не застрять в дуле
-        rayParams.FilterDescendantsInstances = {myChar, myTank}
-        rayParams.FilterType = Enum.RaycastFilterType.Exclude
-        local rayResult = workspace:Raycast(currentPos, nextPos - currentPos, rayParams)
+        local rayParams2 = RaycastParams.new()
+        rayParams2.FilterDescendantsInstances = {myChar, myTank}
+        rayParams2.FilterType = Enum.RaycastFilterType.Exclude
+        local rayResult = workspace:Raycast(currentPos, nextPos - currentPos, rayParams2)
         
         if rayResult then
             hitPos = rayResult.Position
