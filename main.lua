@@ -407,7 +407,7 @@ end)
 -- [КОНЕЦ] МОДУЛЬ 3
 
 -- ==========================================
--- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ СТВОЛА)
+-- [НАЧАЛО] МОДУЛЬ 4: БАЛЛИСТИКА (ОТ ДУЛА)
 -- ==========================================
 local BallisticLines = {}
 local ImpactCircle = Drawing.new("Circle")
@@ -418,7 +418,7 @@ ImpactCircle.Visible = false
 
 local TimeText = Drawing.new("Text")
 TimeText.Size = 16
-TimeText.Color = Color3.fromRGB(255, 255, 255)
+TimeText.Color = Color3.fromRGB(255, 255, 0)
 TimeText.Outline = true
 TimeText.Visible = false
 
@@ -432,7 +432,10 @@ local function GetShellSpeed()
             for _, v in pairs(gunnerHud:GetDescendants()) do
                 if v:IsA("TextLabel") and string.find(v.Text, "m/s") then
                     local num = tonumber(string.match(v.Text, "%d+"))
-                    if num and num > 100 then speed = num break end
+                    if num and num > 100 then
+                        speed = num
+                        break
+                    end
                 end
             end
         end
@@ -451,34 +454,41 @@ RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
 
-    -- Ищем СТРОГО СВОЙ ТАНК (в котором сидим)
-    local myTank = nil
+    -- Ищем ближайший танк (свой)
+    local myPos = myChar.HumanoidRootPart.Position
     local spawned = workspace:FindFirstChild("SpawnedVehicles")
-    
+    local myTank = nil
+    local shortestDist = 50
+
     if spawned then
         for _, tank in pairs(spawned:GetChildren()) do
             if tank:IsA("Model") then
-                -- Ищем сиденье водителя (или наводчика), чтобы понять, что мы внутри
-                local seats = tank:GetDescendants()
-                for _, seat in pairs(seats) do
-                    if seat:IsA("VehicleSeat") and seat.Occupant and seat.Occupant.Parent == myChar then
+                local mainPart = tank.PrimaryPart or tank:FindFirstChild("Hull", true)
+                if mainPart then
+                    local dist = (mainPart.Position - myPos).Magnitude
+                    if dist < shortestDist then
+                        shortestDist = dist
                         myTank = tank
-                        break
                     end
                 end
-                if myTank then break end
             end
         end
     end
 
     if not myTank then return end
 
-    -- Берем ствол
-    local barrel = myTank:FindFirstChild("Barrel1Base", true) or myTank:FindFirstChild("Barrel", true) or myTank:FindFirstChild("Turret1Base", true)
-    if not barrel then return end
+    -- ИЩЕМ ДУЛО (Muzzle) или СТВОЛ (Barrel)
+    local muzzle = myTank:FindFirstChild("Muzzle", true) 
+    local barrel = myTank:FindFirstChild("Turret1Barrel", true) or myTank:FindFirstChild("Barrel1Base", true)
+    
+    -- Старт от дула, если нет - от ствола, если нет - от башни
+    local startPart = muzzle or barrel or myTank:FindFirstChild("Turret1Base", true)
+    if not startPart then return end
 
-    local startPos = barrel.Position
-    local lookDir = Camera.CFrame.LookVector 
+    local startPos = startPart.Position
+    -- Направление берем от башни (чтобы линия всегда шла туда, куда смотрит пушка)
+    local turret = myTank:FindFirstChild("Turret1Base", true) or startPart
+    local lookDir = turret.CFrame.LookVector 
     
     local speedMeters = GetShellSpeed()
     local speedStuds = speedMeters * 3.5714 
@@ -514,9 +524,12 @@ RunService.RenderStepped:Connect(function()
         local p2, onScreen2 = Camera:WorldToViewportPoint(points[i+1])
         
         if onScreen1 and onScreen2 then
-            local line = CreateDraw("Line", {Thickness = 2, Color = Config.Color_Ballistic, Visible = true})
+            local line = Drawing.new("Line")
             line.From = Vector2.new(p1.X, p1.Y)
             line.To = Vector2.new(p2.X, p2.Y)
+            line.Color = Config.Color_Ballistic
+            line.Thickness = 2
+            line.Visible = true
             table.insert(BallisticLines, line)
         end
     end
@@ -531,7 +544,6 @@ RunService.RenderStepped:Connect(function()
             
             TimeText.Position = Vector2.new(hitScreen.X, hitScreen.Y - 25)
             TimeText.Text = string.format("%.2f сек", flightTime) 
-            TimeText.Color = Color3.fromRGB(255, 255, 0)
             TimeText.Visible = true
         end
     end
